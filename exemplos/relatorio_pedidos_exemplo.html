@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pedidos multicanal</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE  trabalho: painel semanal de vendas lido por quem decide, no padrão de editoria de gráficos de jornal
+   IDEA   o fechamento semanal impresso do comercial: manchete com o achado, números à direita, gráfico grande
+   PICTURE barras empilhadas de faturamento por dia e canal, ocupando a largura útil da primeira tela
+   COLOUR branco, tinta quase preta, planos de concreto #e9e8e4; cores de canal na paleta categórica validada; amarelo só no aviso de amostra
+   TYPE   Hanken Grotesk 600 nos títulos, 400 no texto; números tabulares
+   LAYOUT laptop: manchete à esquerda, 4 indicadores à direita, filtros numa linha, gráfico 2/3 + canais 1/3; celular: tudo empilhado */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#141413);--band:light-dark(#e9e8e4,#1d1d1b);--card:light-dark(#ffffff,#1b1b19);
+--ink:light-dark(#141414,#f0efeb);--ink2:light-dark(#5b5b57,#a6a5a0);--line:light-dark(#e4e3df,#2f2f2c);--hover:light-dark(#f4f3f0,#232321);
+--s1:light-dark(#257de0,#338ced);--s2:light-dark(#f47230,#e76624);--s3:light-dark(#00b894,#00a888);--s4:light-dark(#f2a600,#d28e05);
+--s5:light-dark(#ee7fac,#e24d8b);--s6:light-dark(#008a17,#0aac23);--s7:light-dark(#6a4ce2,#9887ef);--s8:light-dark(#ec4647,#eb6263);
+--ok:#0aac23;--warn:#fbb315;--neu:light-dark(#a3a39e,#6f6e69);--bad:#dc3c3d;--amostra:#ffe600;
+--sh:0 0 0 1px light-dark(oklch(0 0 0/.07),oklch(1 0 0/.08)),0 1px 2px -1px light-dark(oklch(0 0 0/.07),transparent),0 2px 4px 0 light-dark(oklch(0 0 0/.04),transparent);
+--ease:cubic-bezier(.2,0,0,1)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Hanken Grotesk",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+h1,h2{text-wrap:balance;letter-spacing:-.02em;margin:0}p,li{text-wrap:pretty}
+.wrap{max-width:1240px;margin:0 auto;padding-inline:max(16px,4vw)}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.ic{width:1.15em;height:1.15em;flex:none;vertical-align:-.2em}
+@keyframes rise{from{opacity:0;translate:0 8px}to{opacity:1;translate:0 0}}
+.rise{animation:rise .5s var(--ease) both}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:var(--band);padding-block:clamp(24px,3.5vw,44px) 18px}
+.head{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:28px 40px;align-items:start}
+h1{font-size:clamp(28px,3.1vw,42px);line-height:1.05;font-weight:600;max-width:19ch}
+.sub{color:var(--ink2);margin:14px 0 0;max-width:58ch}
+.amostra{display:inline-block;margin:14px 0 0;padding:3px 10px;border-radius:6px;background:var(--amostra);color:#141414;font-size:14px;font-weight:500}
+.kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:var(--line);border-radius:14px;overflow:hidden;box-shadow:var(--sh)}
+.kpi{background:var(--card);padding:12px 16px 8px}
+.kpi p{margin:0;color:var(--ink2);font-size:14px}
+.kpi b{display:block;font-size:clamp(22px,2.3vw,28px);font-weight:600;letter-spacing:-.02em;line-height:1.2;margin-top:2px}
+.kpi small{display:block;color:var(--ink2);font-size:13px;line-height:1.35}
+.kpi svg{display:block;width:100%;height:24px;margin-top:4px;color:var(--ink2)}
+.filtros{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;margin-top:22px}
+.filtros>span,.grupo>span{font-size:14px;color:var(--ink2)}
+.grupo{display:flex;align-items:center;gap:10px;flex-wrap:nowrap}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{position:relative;display:inline-flex;align-items:center;gap:7px;height:32px;padding:0 12px 0 10px;border:0;border-radius:999px;background:var(--card);color:var(--ink);font:inherit;font-size:14px;cursor:pointer;box-shadow:var(--sh);transition-property:background-color,color,opacity,scale;transition-duration:150ms;transition-timing-function:var(--ease)}
+.chip::after{content:"";position:absolute;inset:-4px 0}
+.chip i{width:10px;height:10px;border-radius:3px;background:var(--c)}
+.chip[aria-pressed=false]{background:transparent;color:var(--ink2);box-shadow:inset 0 0 0 1px var(--line)}
+.chip[aria-pressed=false] i{background:transparent;box-shadow:inset 0 0 0 1.5px var(--c)}
+.chip:hover{background:var(--hover)}
+.seg{display:inline-flex;padding:3px;border-radius:10px;background:var(--card);box-shadow:var(--sh)}
+.seg button{position:relative;height:28px;padding:0 11px;border:0;border-radius:7px;background:transparent;color:var(--ink2);font:inherit;font-size:14px;cursor:pointer;transition-property:background-color,color,scale;transition-duration:150ms}
+.seg button::after{content:"";position:absolute;inset:-6px 0}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.lnk{border:0;background:none;color:var(--ink2);font:inherit;font-size:14px;text-decoration:underline;text-underline-offset:3px;cursor:pointer;padding:8px 2px}
+button:active{scale:.96}
+button:focus-visible,input:focus-visible,select:focus-visible,rect:focus-visible{outline:2px solid var(--s1);outline-offset:2px}
+@media(max-width:860px){.head{grid-template-columns:minmax(0,1fr)}h1{max-width:22ch}}
+@media(max-width:600px){.top{padding-top:20px}.chips{flex-wrap:nowrap;overflow-x:auto;width:100%;padding:4px 2px;scrollbar-width:none}.chip{flex:none}.kpi b{font-size:21px}.kpi svg{height:18px}.filtros{margin-top:16px;gap:8px 14px}}
+</style>
+<header class="top">
+  <div class="wrap head">
+    <div class="rise">
+      <h1 id="titulo">Carregando pedidos</h1>
+      <p class="sub" id="sub"></p>
+      <p class="amostra" id="amostra" hidden>Dados fictícios do modo demonstração. Nenhum pedido ou cliente real.</p>
+    </div>
+    <div class="kpis rise" id="kpis" style="animation-delay:.1s" aria-live="polite"></div>
+  </div>
+  <div class="wrap filtros rise" style="animation-delay:.2s">
+    <span id="rotCanais">Canais</span>
+    <div class="chips" id="chips" role="group" aria-labelledby="rotCanais"></div>
+    <div class="grupo"><span id="rotCanc">Cancelados</span>
+    <div class="seg" role="group" aria-labelledby="rotCanc">
+      <button id="cancFora" type="button" aria-pressed="true">Fora do faturamento</button>
+      <button id="cancDentro" type="button" aria-pressed="false">Incluídos</button>
+    </div></div>
+    <button class="lnk" id="limpar" type="button" hidden>Limpar filtros</button>
+  </div>
+</header>
+
+<style>
+main{padding-block:22px 48px;display:grid;gap:18px}
+.card{background:var(--card);border-radius:16px;padding:clamp(16px,2vw,24px);box-shadow:var(--sh)}
+.card h2{font-size:20px;line-height:1.2;font-weight:600}
+.card .apoio{margin:4px 0 0;color:var(--ink2);font-size:14px}
+.g2{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:18px}
+.fig{position:relative;height:clamp(240px,27vw,330px);margin-top:12px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+svg text{font:13px "Hanken Grotesk",system-ui,sans-serif;fill:var(--ink2);paint-order:stroke;stroke:var(--card);stroke-width:4px}
+svg .forte{fill:var(--ink);font-weight:600}
+.tip{position:absolute;z-index:2;pointer-events:none;min-width:210px;padding:10px 12px;border-radius:10px;background:var(--card);box-shadow:var(--sh),0 8px 24px -8px oklch(0 0 0/.25);font-size:14px}
+.tip strong{display:block;margin-bottom:4px}
+.tip div{display:flex;align-items:center;gap:8px;justify-content:space-between}
+.tip div span{display:inline-flex;align-items:center;gap:6px}
+.tip i,.cr i,.sw{width:10px;height:10px;border-radius:3px;background:var(--c);flex:none;display:inline-block}
+.tip .tot{border-top:1px solid var(--line);margin-top:6px;padding-top:6px;font-weight:600}
+.cr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:11px 0;border-bottom:1px solid var(--line)}
+.cr:last-child{border-bottom:0}
+.cr .nm{display:flex;align-items:center;gap:8px;font-weight:500}
+.cr .bar{grid-column:1/-1;height:8px;border-radius:0 4px 4px 0;background:var(--c);transition-property:width;transition-duration:200ms;transition-timing-function:var(--ease)}
+.cr small{grid-column:1/-1;color:var(--ink2);font-size:13px}
+.vazio{color:var(--ink2);padding:24px 0;margin:0}
+@media(max-width:900px){.g2{grid-template-columns:minmax(0,1fr)}}
+</style>
+<main class="wrap">
+  <section class="g2">
+    <div class="card rise" style="animation-delay:.3s">
+      <h2 id="hDia">Faturamento bruto por dia</h2>
+      <p class="apoio" id="aDia">Cada cor é um canal, como nos filtros acima. Clique em uma barra para ver os pedidos do dia.</p>
+      <div class="fig" id="fig"><svg id="svgDia" role="img" aria-labelledby="hDia"></svg><div class="tip" id="tip" hidden></div></div>
+    </div>
+    <div class="card rise" style="animation-delay:.4s">
+      <h2>Faturamento por canal</h2>
+      <p class="apoio">Participação no faturamento bruto do período.</p>
+      <div id="canais"></div>
+    </div>
+  </section>
+
+<style>
+.notas{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,15em),1fr));gap:0;margin:0;padding:0;list-style:none;border-block:1px solid var(--line)}
+.notas li{padding:16px 18px 16px 0;margin-right:18px;border-right:1px solid var(--line)}
+.notas li:last-child{border-right:0;margin-right:0}
+.notas b{display:block;font-size:26px;font-weight:600;letter-spacing:-.02em;line-height:1.15}
+.notas p{margin:4px 0 0;font-size:15px;color:var(--ink2)}
+@media(max-width:700px){.notas li{border-right:0;margin-right:0;border-bottom:1px solid var(--line)}.notas li:last-child{border-bottom:0}}
+</style>
+  <ul class="notas rise" id="notas" style="animation-delay:.4s" aria-label="Destaques do período"></ul>
+
+<style>
+.leg{display:flex;flex-wrap:wrap;gap:6px 18px;margin:14px 0 6px;font-size:14px}
+.leg span{display:inline-flex;align-items:center;gap:6px}
+.leg .ic{color:var(--c)}
+.sr{display:grid;grid-template-columns:minmax(9em,13em) minmax(0,1fr) 3.5em;gap:12px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line);font-size:14px}
+.sr:last-child{border-bottom:0;font-weight:600}
+.sr .n{text-align:right;color:var(--ink2)}
+.st{display:flex;gap:2px;height:22px;border-radius:5px;overflow:hidden}
+.st span{display:flex;align-items:center;justify-content:center;background:var(--c);color:#141414;font-size:12px;font-weight:600;transition-property:flex-grow;transition-duration:200ms}
+@media(max-width:600px){.sr{grid-template-columns:minmax(0,1fr) 3em}.sr .st{grid-column:1/-1;grid-row:2}}
+</style>
+  <section class="card rise" style="animation-delay:.4s">
+    <h2 id="hSit">Situação dos pedidos</h2>
+    <p class="apoio">Quantidade de pedidos por situação. Situações personalizadas do Bling entram na categoria de origem.</p>
+    <div class="leg" id="legSit"></div>
+    <div id="sit"></div>
+  </section>
+
+<style>
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px;margin-top:12px}
+th,td{padding:9px 10px;text-align:left;border-bottom:1px solid var(--line)}
+th{font-weight:500;color:var(--ink2);white-space:nowrap}
+td.r,th.r{text-align:right}
+tbody tr{transition-property:background-color;transition-duration:120ms}
+tbody tr:hover{background:var(--hover)}
+tfoot td{font-weight:600;border-bottom:0}
+.cn{display:inline-flex;align-items:center;gap:8px}
+.cn i{width:10px;height:10px;border-radius:3px;background:var(--c);flex:none}
+</style>
+  <section class="card rise" style="animation-delay:.4s">
+    <h2 id="hTab">Desempenho por canal</h2>
+    <div class="scroll"><table id="tabCanal"></table></div>
+  </section>
+
+<style>
+.barra{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:14px}
+.busca{position:relative;flex:1 1 16em;max-width:22em}
+.busca .ic{position:absolute;left:11px;top:50%;translate:0 -50%;color:var(--ink2);pointer-events:none}
+input,select{height:40px;border:0;border-radius:10px;background:var(--bg);color:var(--ink);font:inherit;font-size:16px;box-shadow:inset 0 0 0 1px var(--line)}
+input{width:100%;padding:0 12px 0 36px}
+select{padding:0 10px}
+.btn{position:relative;display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 14px 0 12px;border:0;border-radius:10px;background:var(--ink);color:var(--bg);font:inherit;font-size:14px;font-weight:600;cursor:pointer;transition-property:opacity,scale;transition-duration:150ms}
+.btn:hover{opacity:.88}
+.btn .ic{stroke-width:2}
+.troca{position:relative;width:1.15em;height:1.15em}
+.troca svg{position:absolute;inset:0;transition-property:scale,opacity,filter;transition-duration:300ms;transition-timing-function:var(--ease)}
+.troca .b{scale:.25;opacity:0;filter:blur(4px)}
+.ok .troca .a{scale:.25;opacity:0;filter:blur(4px)}
+.ok .troca .b{scale:1;opacity:1;filter:blur(0)}
+.diachip{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 6px 0 12px;border-radius:999px;background:var(--hover);font-size:14px}
+.diachip button{position:relative;display:grid;place-items:center;width:24px;height:24px;border:0;border-radius:999px;background:transparent;color:var(--ink2);cursor:pointer}
+.diachip button::after{content:"";position:absolute;inset:-8px}
+.conta{color:var(--ink2);font-size:14px;margin-left:auto}
+th button{display:inline-flex;align-items:center;gap:4px;border:0;background:none;color:inherit;font:inherit;cursor:pointer;padding:6px 0}
+th button .ic{opacity:.45;width:14px;height:14px}
+th button[data-on] .ic{opacity:1;color:var(--ink)}
+.sitc{display:inline-flex;align-items:center;gap:6px}
+.sitc .ic{color:var(--c)}
+.pager{display:flex;align-items:center;justify-content:flex-end;gap:8px;margin-top:12px;font-size:14px;color:var(--ink2)}
+.pager button{position:relative;display:grid;place-items:center;width:36px;height:36px;border:0;border-radius:10px;background:var(--bg);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line);cursor:pointer}
+.pager button::after{content:"";position:absolute;inset:-4px}
+.pager button:disabled{opacity:.4;cursor:default}
+@media(max-width:600px){table{font-size:13px}th,td{padding:7px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0}.stack td::before{content:attr(data-l);color:var(--ink2)}.conta{margin-left:0;width:100%}}
+</style>
+  <section class="card rise" style="animation-delay:.4s">
+    <h2 id="hPed">Pedidos do período</h2>
+    <div class="barra">
+      <label class="busca"><span class="ic-slot" data-ic="search"></span><input id="busca" type="search" placeholder="Buscar nº do pedido ou da loja" aria-label="Buscar pedido" autocomplete="off"></label>
+      <select id="fCat" aria-label="Filtrar por situação"><option value="-1">Todas as situações</option></select>
+      <span id="diaSel"></span>
+      <button class="btn" id="copiar" type="button"><span class="troca"><span class="ic-slot a" data-ic="copy"></span><span class="ic-slot b" data-ic="check"></span></span><span id="copiarTxt">Copiar CSV</span></button>
+      <span class="conta num" id="conta"></span>
+    </div>
+    <div class="scroll"><table class="stack" id="tabPed"></table></div>
+    <div class="pager"><span id="pagTxt" class="num"></span><button id="ant" type="button" aria-label="Página anterior"><span class="ic-slot" data-ic="chevron-left"></span></button><button id="prox" type="button" aria-label="Próxima página"><span class="ic-slot" data-ic="chevron-right"></span></button></div>
+  </section>
+
+<style>
+.rodape{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:18px 40px;color:var(--ink2);font-size:14px;padding-top:8px}
+.rodape h2{font-size:16px;color:var(--ink);font-weight:600;margin-bottom:6px}
+.rodape ul{margin:0;padding-left:1.1em}
+.rodape li{margin:3px 0}
+details summary{cursor:pointer;color:var(--ink);font-weight:500;padding:6px 0}
+pre{overflow-x:auto;background:var(--band);color:var(--ink);padding:12px;border-radius:10px;font-size:13px}
+@media(max-width:800px){.rodape{grid-template-columns:minmax(0,1fr)}}
+</style>
+  <footer class="rodape">
+    <div>
+      <h2>Como os números são calculados</h2>
+      <ul>
+        <li>Faturamento bruto é a soma do valor total dos pedidos: produtos, frete e outras despesas, menos descontos. Taxas e comissões de marketplace não são descontadas.</li>
+        <li>Pedidos cancelados ficam fora do faturamento e do ticket médio, a não ser que você marque "Incluídos" no filtro.</li>
+        <li>Ticket médio é o faturamento dividido pelos pedidos que entram no faturamento.</li>
+        <li>O período usa a data do pedido. Pedidos sem canal vinculado aparecem como venda direta.</li>
+      </ul>
+    </div>
+    <div>
+      <h2>Origem dos dados</h2>
+      <p id="origem" style="margin:0"></p>
+      <details>
+        <summary>Gerar com os pedidos da sua conta</summary>
+        <p>Este arquivo é criado pelo projeto bling-relatorio-pedidos. Com o app autorizado no Bling, rode:</p>
+        <pre>python -m bling_report relatorio --ultima-semana --abrir</pre>
+        <p>O comando lê os pedidos pela API v3 (somente leitura) e grava a planilha e este painel em output/. O painel não guarda nome, CPF ou CNPJ de clientes.</p>
+      </details>
+    </div>
+  </footer>
+</main>
+
+<script id="dados" type="application/json">{"inicio":"2026-11-24","fim":"2026-11-30","gerado":"04/12/2026 às 12:12","demo":true,"incluirCancelados":false,"canais":["Mercado Livre","Loja virtual (site próprio)","Shopee","Amazon","Venda direta (sem canal)","Magalu"],"pedidos":[[48211,"#59789","2026-11-24",1,"Atendido",1,177.44],[48212,"#85203","2026-11-24",1,"Atendido",1,47.4],[48213,"#76493","2026-11-24",1,"Atendido",1,295.21],[48214,"#44116","2026-11-24",1,"Atendido",1,311.64],[48215,"200007192345913","2026-11-24",0,"Atendido",1,89.95],[48216,"LU-636222868","2026-11-24",5,"Atendido",1,64.45],[48217,"200003650416587","2026-11-24",0,"Em aberto",0,54.87],[48218,"2611125DB4C04","2026-11-24",2,"Atendido",1,41.19],[48219,"#38165","2026-11-24",1,"Atendido",1,131.75],[48220,"#56881","2026-11-24",1,"Atendido",1,343.63],[48221,"702-9740584-9019359","2026-11-24",3,"Atendido",1,86.16],[48222,"200001023743810","2026-11-24",0,"Atendido",1,132.0],[48223,"200002889548081","2026-11-24",0,"Atendido",1,136.15],[48224,"200003162069749","2026-11-24",0,"Atendido",1,161.94],[48225,"200009963275871","2026-11-24",0,"Atendido",1,214.93],[48226,"2611F9040369","2026-11-24",2,"Enviado à transportadora",1,40.7],[48227,"261116347DD17","2026-11-24",2,"Atendido",1,251.4],[48228,"200006069762420","2026-11-24",0,"Atendido",1,42.54],[48229,"#84464","2026-11-24",1,"Atendido",1,114.74],[48230,"261113F8B2C5D","2026-11-24",2,"Enviado à transportadora",1,142.78],[48231,"702-9925692-7551458","2026-11-24",3,"Atendido",1,158.78],[48232,"LU-383371762","2026-11-24",5,"Atendido",1,101.04],[48233,"702-4357990-5901981","2026-11-24",3,"Em aberto",0,218.06],[48234,"200001433293185","2026-11-24",0,"Atendido",1,122.32],[48235,"LU-375943627","2026-11-24",5,"Atendido",1,213.73],[48236,"2611170B58D1E","2026-11-24",2,"Atendido",1,22.88],[48237,"261120482B1A6","2026-11-24",2,"Atendido",1,38.34],[48238,"200008820790234","2026-11-24",0,"Atendido",1,189.29],[48239,"LU-722622033","2026-11-24",5,"Atendido",1,88.01],[48240,"200007876646123","2026-11-24",0,"Atendido",1,196.2],[48241,"200003767284284","2026-11-24",0,"Atendido",1,54.03],[48242,"26111F47EB3BF","2026-11-24",2,"Atendido",1,62.82],[48243,"#97733","2026-11-24",1,"Atendido",1,334.84],[48244,"#40769","2026-11-24",1,"Atendido",1,129.65],[48245,"702-8091564-3943591","2026-11-24",3,"Atendido",1,242.41],[48246,"#65388","2026-11-24",1,"Atendido",1,78.03],[48247,"#48694","2026-11-24",1,"Atendido",1,181.04],[48248,"26111E6FBFE46","2026-11-24",2,"Atendido",1,182.81],[48249,"200002471558668","2026-11-24",0,"Atendido",1,69.2],[48250,"261192639774","2026-11-24",2,"Atendido",1,79.5],[48251,"#67169","2026-11-24",1,"Atendido",1,153.45],[48252,"261115CAEE989","2026-11-24",2,"Cancelado",2,55.32],[48253,"26111084682B3","2026-11-24",2,"Cancelado",2,138.79],[48254,"702-5830069-7717328","2026-11-24",3,"Atendido",1,285.75],[48255,"26111D6256E69","2026-11-24",2,"Enviado à transportadora",1,42.96],[48256,"26111D0274B95","2026-11-24",2,"Enviado à transportadora",1,55.48],[48257,"200008728590135","2026-11-24",0,"Atendido",1,161.99],[48258,"200004671907285","2026-11-24",0,"Atendido",1,117.05],[48259,"200004340563955","2026-11-24",0,"Atendido",1,76.95],[48260,"702-4528413-7537272","2026-11-24",3,"Atendido",1,206.92],[48261,"702-6985281-1936772","2026-11-24",3,"Atendido",1,146.19],[48262,"261188927D15","2026-11-24",2,"Atendido",1,97.58],[48263,"#55492","2026-11-24",1,"Atendido",1,268.73],[48264,"#54465","2026-11-24",1,"Atendido",1,176.56],[48265,"200006689253446","2026-11-24",0,"Atendido",1,111.2],[48266,"702-9006142-6994930","2026-11-24",3,"Atendido",1,176.44],[48267,"#58296","2026-11-24",1,"Atendido",1,121.56],[48268,"#63148","2026-11-24",1,"Atendido",1,110.49],[48269,"702-8926490-2751309","2026-11-24",3,"Atendido",1,163.96],[48270,"#56225","2026-11-24",1,"Em andamento",3,287.8],[48271,"#86709","2026-11-24",1,"Atendido",1,186.26],[48272,"200008628267999","2026-11-24",0,"Atendido",1,97.54],[48273,"26111D4F73B2C","2026-11-24",2,"Atendido",1,76.4],[48274,"#17597","2026-11-24",1,"Atendido",1,384.56],[48275,"200003634011181","2026-11-24",0,"Atendido",1,26.08],[48276,"200009210772349","2026-11-24",0,"Cancelado",2,106.93],[48277,"#88562","2026-11-24",1,"Atendido",1,178.38],[48278,"200003911400997","2026-11-24",0,"Atendido",1,179.78],[48279,"","2026-11-24",4,"Em andamento",3,791.6],[48280,"LU-379243570","2026-11-24",5,"Atendido",1,65.25],[48281,"#66633","2026-11-24",1,"Atendido",1,107.96],[48282,"200004923308975","2026-11-24",0,"Atendido",1,69.54],[48283,"2611253117A67","2026-11-24",2,"Enviado à transportadora",1,51.13],[48284,"#18665","2026-11-24",1,"Atendido",1,201.24],[48285,"200004479326252","2026-11-24",0,"Atendido",1,491.39],[48286,"200003554509397","2026-11-24",0,"Atendido",1,182.26],[48287,"#53842","2026-11-24",1,"Atendido",1,181.07],[48288,"200005638351061","2026-11-24",0,"Atendido",1,109.06],[48289,"200009935591350","2026-11-24",0,"Atendido",1,152.61],[48290,"200004190607644","2026-11-25",0,"Atendido",1,140.39],[48291,"26114E5538CB","2026-11-25",2,"Cancelado",2,59.27],[48292,"#40451","2026-11-25",1,"Atendido",1,297.41],[48293,"702-2072047-8865570","2026-11-25",3,"Atendido",1,154.11],[48294,"200002561203905","2026-11-25",0,"Atendido",1,101.15],[48295,"702-3188368-9619292","2026-11-25",3,"Cancelado",2,68.32],[48296,"200002988459412","2026-11-25",0,"Atendido",1,34.36],[48297,"#53678","2026-11-25",1,"Atendido",1,109.56],[48298,"261198FD2089","2026-11-25",2,"Atendido",1,122.26],[48299,"261112E35155B","2026-11-25",2,"Atendido",1,136.12],[48300,"200002911710539","2026-11-25",0,"Atendido",1,288.51],[48301,"200002298732209","2026-11-25",0,"Em andamento",3,107.44],[48302,"200004609995960","2026-11-25",0,"Atendido",1,172.37],[48303,"200002486145696","2026-11-25",0,"Atendido",1,129.44],[48304,"#52937","2026-11-25",1,"Enviado à transportadora",1,103.25],[48305,"2611113A77441","2026-11-25",2,"Atendido",1,25.92],[48306,"26112384166C3","2026-11-25",2,"Cancelado",2,235.14],[48307,"LU-853695710","2026-11-25",5,"Atendido",1,109.16],[48308,"702-5163238-1211899","2026-11-25",3,"Atendido",1,167.36],[48309,"2611674A624C","2026-11-25",2,"Atendido",1,41.07],[48310,"200005573570661","2026-11-25",0,"Atendido",1,161.87],[48311,"#45968","2026-11-25",1,"Atendido",1,555.4],[48312,"","2026-11-25",4,"Atendido",1,706.04],[48313,"200001284099142","2026-11-25",0,"Atendido",1,213.01],[48314,"702-2419717-1366138","2026-11-25",3,"Atendido",1,65.72],[48315,"200005977335831","2026-11-25",0,"Atendido",1,184.36],[48316,"LU-624537415","2026-11-25",5,"Atendido",1,192.13],[48317,"200002665136381","2026-11-25",0,"Atendido",1,225.44],[48318,"200005034052811","2026-11-25",0,"Atendido",1,187.23],[48319,"","2026-11-25",4,"Cancelado",2,258.78],[48320,"702-2121622-6486941","2026-11-25",3,"Atendido",1,152.75],[48321,"702-7409827-3763213","2026-11-25",3,"Atendido",1,158.37],[48322,"#50341","2026-11-25",1,"Atendido",1,281.96],[48323,"26111FCDD9CF1","2026-11-25",2,"Atendido",1,65.87],[48324,"2611CFDB1D38","2026-11-25",2,"Atendido",1,47.37],[48325,"26111E8E445B1","2026-11-25",2,"Atendido",1,22.8],[48326,"26111CAA4B893","2026-11-25",2,"Atendido",1,56.55],[48327,"2611783F13A7","2026-11-25",2,"Atendido",1,63.83],[48328,"26117325F65D","2026-11-25",2,"Atendido",1,59.51],[48329,"200007775542905","2026-11-25",0,"Atendido",1,146.77],[48330,"702-7984001-8525836","2026-11-25",3,"Atendido",1,150.63],[48331,"200008443812851","2026-11-25",0,"Atendido",1,501.34],[48332,"2611B7DF4412","2026-11-25",2,"Atendido",1,172.3],[48333,"200006845132872","2026-11-25",0,"Atendido",1,100.32],[48334,"LU-959106730","2026-11-25",5,"Atendido",1,43.45],[48335,"261123E6FD084","2026-11-25",2,"Atendido",1,128.15],[48336,"LU-478717992","2026-11-25",5,"Atendido",1,54.1],[48337,"2611F8130622","2026-11-25",2,"Atendido",1,59.44],[48338,"702-9545829-6522221","2026-11-25",3,"Atendido",1,142.63],[48339,"#15295","2026-11-25",1,"Atendido",1,107.13],[48340,"","2026-11-25",4,"Atendido",1,160.16],[48341,"26114A50ED45","2026-11-25",2,"Atendido",1,46.21],[48342,"2611F86905D6","2026-11-25",2,"Atendido",1,69.9],[48343,"261124E4B8070","2026-11-25",2,"Atendido",1,42.36],[48344,"200003248060267","2026-11-25",0,"Atendido",1,171.92],[48345,"200009744136381","2026-11-25",0,"Atendido",1,165.2],[48346,"200003887507291","2026-11-25",0,"Em andamento",3,67.9],[48347,"#76632","2026-11-25",1,"Atendido",1,247.02],[48348,"200002164658831","2026-11-25",0,"Em andamento",3,212.84],[48349,"200005750641580","2026-11-25",0,"Em aberto",0,267.3],[48350,"#94811","2026-11-25",1,"Em andamento",3,131.46],[48351,"200003830579545","2026-11-25",0,"Atendido",1,151.19],[48352,"200009635430727","2026-11-25",0,"Cancelado",2,474.0],[48353,"LU-834845069","2026-11-25",5,"Atendido",1,115.69],[48354,"702-2106617-5459986","2026-11-25",3,"Atendido",1,93.77],[48355,"200003158830951","2026-11-25",0,"Atendido",1,145.27],[48356,"#14685","2026-11-26",1,"Atendido",1,290.18],[48357,"#64202","2026-11-26",1,"Atendido",1,236.22],[48358,"702-6467534-4993046","2026-11-26",3,"Enviado à transportadora",1,95.08],[48359,"2611EF36C833","2026-11-26",2,"Atendido",1,26.64],[48360,"#71767","2026-11-26",1,"Atendido",1,73.46],[48361,"2611231E26522","2026-11-26",2,"Atendido",1,105.39],[48362,"200009332162903","2026-11-26",0,"Atendido",1,153.56],[48363,"200006969600112","2026-11-26",0,"Atendido",1,111.13],[48364,"#95872","2026-11-26",1,"Atendido",1,78.74],[48365,"200007492460295","2026-11-26",0,"Atendido",1,54.03],[48366,"200002096471893","2026-11-26",0,"Atendido",1,78.34],[48367,"26111D9AB7180","2026-11-26",2,"Atendido",1,39.68],[48368,"702-6867254-4220754","2026-11-26",3,"Atendido",1,303.91],[48369,"200006149738983","2026-11-26",0,"Atendido",1,84.84],[48370,"200006919982430","2026-11-26",0,"Atendido",1,78.78],[48371,"#19918","2026-11-26",1,"Atendido",1,232.43],[48372,"#58384","2026-11-26",1,"Atendido",1,84.14],[48373,"200006702885109","2026-11-26",0,"Atendido",1,92.54],[48374,"#74886","2026-11-26",1,"Atendido",1,136.2],[48375,"#86048","2026-11-26",1,"Atendido",1,149.51],[48376,"200009787423433","2026-11-26",0,"Enviado à transportadora",1,112.79],[48377,"LU-229246569","2026-11-26",5,"Atendido",1,220.88],[48378,"2611202BCC10E","2026-11-26",2,"Atendido",1,36.1],[48379,"200001672405344","2026-11-26",0,"Atendido",1,135.6],[48380,"261124C456737","2026-11-26",2,"Cancelado",2,56.5],[48381,"261116DA62EC8","2026-11-26",2,"Atendido",1,60.48],[48382,"LU-368977972","2026-11-26",5,"Atendido",1,229.34],[48383,"200009885645973","2026-11-26",0,"Atendido",1,164.66],[48384,"#16344","2026-11-26",1,"Atendido",1,218.79],[48385,"#79545","2026-11-26",1,"Atendido",1,370.43],[48386,"200009308966557","2026-11-26",0,"Atendido",1,206.94],[48387,"#34383","2026-11-26",1,"Enviado à transportadora",1,152.16],[48388,"26111FE869925","2026-11-26",2,"Atendido",1,44.63],[48389,"200002720546387","2026-11-26",0,"Atendido",1,54.98],[48390,"200005490224335","2026-11-26",0,"Atendido",1,99.61],[48391,"200005179903605","2026-11-26",0,"Enviado à transportadora",1,156.52],[48392,"200006407502705","2026-11-26",0,"Atendido",1,262.92],[48393,"#79567","2026-11-26",1,"Em andamento",3,108.67],[48394,"26111D4161692","2026-11-26",2,"Atendido",1,48.01],[48395,"200002367426810","2026-11-26",0,"Atendido",1,405.21],[48396,"#71681","2026-11-26",1,"Atendido",1,155.16],[48397,"702-3079197-6392131","2026-11-26",3,"Atendido",1,69.67],[48398,"#71673","2026-11-26",1,"Atendido",1,69.88],[48399,"702-2700196-6814550","2026-11-26",3,"Atendido",1,48.24],[48400,"#62541","2026-11-26",1,"Atendido",1,120.47],[48401,"","2026-11-26",4,"Atendido",1,87.75],[48402,"200005189489977","2026-11-26",0,"Atendido",1,186.45],[48403,"#95840","2026-11-26",1,"Atendido",1,904.19],[48404,"#79762","2026-11-26",1,"Atendido",1,146.88],[48405,"200001464159600","2026-11-26",0,"Atendido",1,139.86],[48406,"#81953","2026-11-26",1,"Atendido",1,70.76],[48407,"26111377BBE30","2026-11-26",2,"Atendido",1,63.4],[48408,"2611200BD58BE","2026-11-26",2,"Atendido",1,130.13],[48409,"200001399365415","2026-11-26",0,"Atendido",1,76.78],[48410,"200009173867956","2026-11-26",0,"Enviado à transportadora",1,116.72],[48411,"200007882499442","2026-11-26",0,"Atendido",1,76.55],[48412,"2611EBECD50A","2026-11-26",2,"Atendido",1,48.22],[48413,"26111BA6658A5","2026-11-26",2,"Enviado à transportadora",1,63.81],[48414,"200007429537489","2026-11-26",0,"Atendido",1,380.98],[48415,"200004680218087","2026-11-26",0,"Atendido",1,140.0],[48416,"#60755","2026-11-26",1,"Atendido",1,310.0],[48417,"200006335021251","2026-11-26",0,"Enviado à transportadora",1,242.82],[48418,"200001948393967","2026-11-26",0,"Atendido",1,324.04],[48419,"200009840801145","2026-11-26",0,"Enviado à transportadora",1,42.9],[48420,"200008550849294","2026-11-26",0,"Atendido",1,57.85],[48421,"200001237464040","2026-11-26",0,"Atendido",1,168.43],[48422,"261120BCE3F16","2026-11-26",2,"Atendido",1,56.85],[48423,"2611245443370","2026-11-26",2,"Atendido",1,24.3],[48424,"2611C750EC8D","2026-11-26",2,"Cancelado",2,19.9],[48425,"2611250EA0502","2026-11-26",2,"Cancelado",2,43.28],[48426,"200007647789834","2026-11-26",0,"Atendido",1,81.89],[48427,"261189DC9138","2026-11-26",2,"Em aberto",0,25.83],[48428,"200009309349810","2026-11-26",0,"Atendido",1,94.21],[48429,"26118201C230","2026-11-26",2,"Cancelado",2,76.91],[48430,"#36044","2026-11-26",1,"Atendido",1,629.26],[48431,"26112159EAE19","2026-11-26",2,"Atendido",1,92.3],[48432,"200009562689060","2026-11-26",0,"Atendido",1,80.41],[48433,"#95610","2026-11-26",1,"Atendido",1,238.38],[48434,"200008975449125","2026-11-26",0,"Em aberto",0,68.89],[48435,"702-7098174-2239417","2026-11-26",3,"Atendido",1,106.33],[48436,"#48526","2026-11-26",1,"Em andamento",3,162.49],[48437,"200008281692814","2026-11-26",0,"Atendido",1,160.24],[48438,"#87751","2026-11-26",1,"Atendido",1,211.08],[48439,"2611103D9D89F","2026-11-26",2,"Atendido",1,52.21],[48440,"261112EDBFB10","2026-11-26",2,"Atendido",1,55.5],[48441,"200007883052803","2026-11-26",0,"Atendido",1,53.17],[48442,"702-7238923-1730641","2026-11-26",3,"Atendido",1,95.33],[48443,"#48610","2026-11-26",1,"Atendido",1,107.63],[48444,"#43569","2026-11-26",1,"Atendido",1,171.92],[48445,"LU-262869100","2026-11-26",5,"Atendido",1,101.99],[48446,"26111F4D3C650","2026-11-26",2,"Atendido",1,45.68],[48447,"200001527803621","2026-11-26",0,"Atendido",1,29.45],[48448,"#76758","2026-11-26",1,"Atendido",1,198.52],[48449,"200008249169571","2026-11-26",0,"Atendido",1,124.24],[48450,"261122E41CAAA","2026-11-26",2,"Enviado à transportadora",1,53.58],[48451,"#79584","2026-11-26",1,"Atendido",1,114.57],[48452,"2611BA583763","2026-11-26",2,"Atendido",1,64.81],[48453,"702-2508035-7138614","2026-11-26",3,"Atendido",1,259.47],[48454,"2611158303B1C","2026-11-26",2,"Cancelado",2,57.05],[48455,"#72269","2026-11-26",1,"Atendido",1,76.43],[48456,"200002318053038","2026-11-26",0,"Atendido",1,31.99],[48457,"2611ADBCAA96","2026-11-26",2,"Atendido",1,60.85],[48458,"#54044","2026-11-26",1,"Atendido",1,173.9],[48459,"200005083426104","2026-11-26",0,"Atendido",1,180.17],[48460,"LU-159943497","2026-11-26",5,"Atendido",1,266.0],[48461,"200004864520922","2026-11-26",0,"Atendido",1,56.38],[48462,"200002262846665","2026-11-26",0,"Atendido",1,152.17],[48463,"2611192549E3A","2026-11-26",2,"Atendido",1,48.85],[48464,"200004602055198","2026-11-26",0,"Atendido",1,104.85],[48465,"200009250083502","2026-11-26",0,"Atendido",1,139.85],[48466,"#55231","2026-11-26",1,"Em aberto",0,139.49],[48467,"261120F4AD8DA","2026-11-26",2,"Cancelado",2,74.58],[48468,"702-2815530-6723846","2026-11-26",3,"Atendido",1,151.76],[48469,"200008825485410","2026-11-26",0,"Atendido",1,103.48],[48470,"200006964863423","2026-11-26",0,"Atendido",1,107.84],[48471,"26116A1A8CB5","2026-11-26",2,"Atendido",1,29.14],[48472,"","2026-11-26",4,"Atendido",1,67.33],[48473,"2611202E95FE5","2026-11-27",2,"Atendido",1,134.17],[48474,"","2026-11-27",4,"Atendido",1,68.33],[48475,"","2026-11-27",4,"Enviado à transportadora",1,212.93],[48476,"#65100","2026-11-27",1,"Enviado à transportadora",1,138.71],[48477,"26111EFDF3A50","2026-11-27",2,"Cancelado",2,171.47],[48478,"200002810447906","2026-11-27",0,"Atendido",1,79.84],[48479,"200009011378942","2026-11-27",0,"Atendido",1,109.08],[48480,"200009714445330","2026-11-27",0,"Atendido",1,110.95],[48481,"200006309381649","2026-11-27",0,"Atendido",1,118.25],[48482,"26112499C413B","2026-11-27",2,"Atendido",1,68.38],[48483,"200003943055726","2026-11-27",0,"Enviado à transportadora",1,96.96],[48484,"#94079","2026-11-27",1,"Em aberto",0,358.69],[48485,"2611230CA0133","2026-11-27",2,"Cancelado",2,88.07],[48486,"200005823897906","2026-11-27",0,"Atendido",1,82.84],[48487,"200005579340246","2026-11-27",0,"Em andamento",3,193.37],[48488,"26112352675F2","2026-11-27",2,"Em andamento",3,90.89],[48489,"","2026-11-27",4,"Em aberto",0,40.33],[48490,"261121777B47C","2026-11-27",2,"Enviado à transportadora",1,66.21],[48491,"702-7250675-8508026","2026-11-27",3,"Atendido",1,217.44],[48492,"#86339","2026-11-27",1,"Em andamento",3,283.78],[48493,"200009385414824","2026-11-27",0,"Atendido",1,254.59],[48494,"26111F4B7D254","2026-11-27",2,"Atendido",1,66.7],[48495,"2611C5951C06","2026-11-27",2,"Em aberto",0,108.72],[48496,"2611FE8C8D71","2026-11-27",2,"Em andamento",3,78.71],[48497,"200003035659681","2026-11-27",0,"Atendido",1,159.81],[48498,"26111611881ED","2026-11-27",2,"Em aberto",0,23.82],[48499,"200003641902877","2026-11-27",0,"Em aberto",0,339.38],[48500,"261151EF1C82","2026-11-27",2,"Em aberto",0,106.2],[48501,"261112DC43139","2026-11-27",2,"Em andamento",3,103.37],[48502,"#99721","2026-11-27",1,"Atendido",1,191.0],[48503,"#41300","2026-11-27",1,"Enviado à transportadora",1,456.02],[48504,"2611C455AF54","2026-11-27",2,"Atendido",1,78.19],[48505,"LU-606828945","2026-11-27",5,"Em andamento",3,105.61],[48506,"200003227803119","2026-11-27",0,"Em aberto",0,107.13],[48507,"702-5724414-6321111","2026-11-27",3,"Atendido",1,133.06],[48508,"200008036757955","2026-11-27",0,"Atendido",1,203.03],[48509,"200002435728735","2026-11-27",0,"Enviado à transportadora",1,156.87],[48510,"","2026-11-27",4,"Em andamento",3,186.65],[48511,"#19974","2026-11-27",1,"Atendido",1,137.32],[48512,"LU-176818734","2026-11-27",5,"Em andamento",3,145.45],[48513,"702-1218333-4055318","2026-11-27",3,"Atendido",1,101.53],[48514,"200007097168357","2026-11-27",0,"Enviado à transportadora",1,73.95],[48515,"2611A0333C33","2026-11-27",2,"Cancelado",2,46.28],[48516,"261156DA7349","2026-11-27",2,"Enviado à transportadora",1,51.64],[48517,"200008576366473","2026-11-27",0,"Atendido",1,145.82],[48518,"200009597279571","2026-11-27",0,"Enviado à transportadora",1,58.56],[48519,"200006397853702","2026-11-27",0,"Em andamento",3,44.28],[48520,"2611140BEBF5B","2026-11-27",2,"Atendido",1,87.6],[48521,"200005124393136","2026-11-27",0,"Enviado à transportadora",1,46.93],[48522,"200006976448000","2026-11-27",0,"Atendido",1,98.14],[48523,"200003981130826","2026-11-27",0,"Atendido",1,126.41],[48524,"200004394880723","2026-11-27",0,"Enviado à transportadora",1,55.57],[48525,"200004452392212","2026-11-27",0,"Em andamento",3,139.23],[48526,"#50695","2026-11-27",1,"Enviado à transportadora",1,247.66],[48527,"702-2705774-8520034","2026-11-27",3,"Em aberto",0,260.07],[48528,"#30958","2026-11-27",1,"Em andamento",3,339.63],[48529,"702-2881240-7903753","2026-11-27",3,"Enviado à transportadora",1,160.08],[48530,"200002570673773","2026-11-27",0,"Atendido",1,102.11],[48531,"26112030D5C1B","2026-11-27",2,"Enviado à transportadora",1,170.9],[48532,"#69967","2026-11-27",1,"Atendido",1,173.65],[48533,"200006812382349","2026-11-27",0,"Em andamento",3,140.31],[48534,"702-6261452-9567990","2026-11-27",3,"Em aberto",0,75.66],[48535,"26115F6D5AA5","2026-11-27",2,"Cancelado",2,25.29],[48536,"200001265073833","2026-11-27",0,"Enviado à transportadora",1,115.33],[48537,"200007859973233","2026-11-27",0,"Atendido",1,232.06],[48538,"#27438","2026-11-27",1,"Atendido",1,73.04],[48539,"2611D12C7907","2026-11-27",2,"Em aberto",0,129.72],[48540,"200009911698130","2026-11-27",0,"Enviado à transportadora",1,167.68],[48541,"200009295373604","2026-11-27",0,"Em andamento",3,188.13],[48542,"#20895","2026-11-27",1,"Enviado à transportadora",1,193.55],[48543,"#87152","2026-11-27",1,"Enviado à transportadora",1,177.91],[48544,"","2026-11-27",4,"Enviado à transportadora",1,106.26],[48545,"200001599831790","2026-11-27",0,"Enviado à transportadora",1,150.35],[48546,"200008290596719","2026-11-27",0,"Atendido",1,96.56],[48547,"","2026-11-27",4,"Enviado à transportadora",1,335.6],[48548,"2611A35EFD2B","2026-11-27",2,"Em aberto",0,33.84],[48549,"200002717041511","2026-11-27",0,"Atendido",1,325.09],[48550,"2611A4809A8B","2026-11-27",2,"Atendido",1,73.67],[48551,"200001005617710","2026-11-27",0,"Atendido",1,136.24],[48552,"LU-710099836","2026-11-27",5,"Atendido",1,307.37],[48553,"702-9376267-4615446","2026-11-27",3,"Enviado à transportadora",1,354.69],[48554,"200004660785266","2026-11-27",0,"Atendido",1,190.6],[48555,"#12536","2026-11-27",1,"Enviado à transportadora",1,209.01],[48556,"200008525683663","2026-11-27",0,"Em aberto",0,102.74],[48557,"200004749991791","2026-11-27",0,"Atendido",1,62.78],[48558,"2611133D4E067","2026-11-27",2,"Cancelado",2,65.29],[48559,"261113EF9E37D","2026-11-27",2,"Em aberto",0,244.15],[48560,"26111973DFEE7","2026-11-27",2,"Enviado à transportadora",1,215.87],[48561,"200005067692643","2026-11-27",0,"Atendido",1,183.41],[48562,"200003165131905","2026-11-27",0,"Enviado à transportadora",1,113.03],[48563,"#17898","2026-11-27",1,"Enviado à transportadora",1,306.38],[48564,"261110763C25E","2026-11-27",2,"Em aberto",0,79.31],[48565,"","2026-11-27",4,"Em andamento",3,241.22],[48566,"200002488877773","2026-11-27",0,"Atendido",1,80.43],[48567,"","2026-11-27",4,"Atendido",1,326.45],[48568,"2611220DFE37D","2026-11-27",2,"Em aberto",0,25.14],[48569,"200004992220130","2026-11-27",0,"Atendido",1,294.86],[48570,"702-7669105-2576356","2026-11-27",3,"Em andamento",3,191.12],[48571,"200006452465197","2026-11-27",0,"Atendido",1,84.79],[48572,"200004180778663","2026-11-27",0,"Enviado à transportadora",1,259.52],[48573,"26111178BE879","2026-11-27",2,"Cancelado",2,67.88],[48574,"2611FB31BBBF","2026-11-27",2,"Em andamento",3,145.59],[48575,"2611F42C7124","2026-11-27",2,"Enviado à transportadora",1,22.16],[48576,"2611F6BA353E","2026-11-27",2,"Atendido",1,101.16],[48577,"200008320691287","2026-11-27",0,"Em aberto",0,103.04],[48578,"200009550119715","2026-11-27",0,"Enviado à transportadora",1,170.0],[48579,"702-4715975-9523325","2026-11-27",3,"Atendido",1,140.05],[48580,"#87822","2026-11-27",1,"Em andamento",3,188.94],[48581,"261115B96AFBF","2026-11-27",2,"Atendido",1,39.53],[48582,"#26929","2026-11-27",1,"Atendido",1,131.37],[48583,"#90928","2026-11-27",1,"Em andamento",3,246.37],[48584,"26116B586299","2026-11-27",2,"Atendido",1,53.12],[48585,"200002249489154","2026-11-27",0,"Atendido",1,206.51],[48586,"261159935A84","2026-11-27",2,"Atendido",1,78.56],[48587,"200003760224534","2026-11-27",0,"Cancelado",2,198.76],[48588,"200005743895384","2026-11-27",0,"Enviado à transportadora",1,81.04],[48589,"26111B23D3CBC","2026-11-27",2,"Em andamento",3,67.33],[48590,"#32385","2026-11-27",1,"Atendido",1,159.48],[48591,"26113CFA48C4","2026-11-27",2,"Enviado à transportadora",1,26.46],[48592,"LU-315605067","2026-11-27",5,"Em aberto",0,130.12],[48593,"702-1537470-5497627","2026-11-27",3,"Atendido",1,162.12],[48594,"26119D43346C","2026-11-27",2,"Em andamento",3,114.62],[48595,"#95529","2026-11-27",1,"Enviado à transportadora",1,217.79],[48596,"2611452E8740","2026-11-27",2,"Atendido",1,99.58],[48597,"261198BFA4ED","2026-11-27",2,"Atendido",1,61.48],[48598,"2611F4DD6A0C","2026-11-27",2,"Atendido",1,72.59],[48599,"#92739","2026-11-27",1,"Em andamento",3,189.12],[48600,"#26756","2026-11-27",1,"Enviado à transportadora",1,209.19],[48601,"#73078","2026-11-27",1,"Enviado à transportadora",1,35.2],[48602,"200007627875962","2026-11-27",0,"Atendido",1,30.46],[48603,"#95792","2026-11-27",1,"Em andamento",3,168.15],[48604,"#78184","2026-11-27",1,"Atendido",1,225.33],[48605,"200002371299487","2026-11-27",0,"Em aberto",0,201.1],[48606,"200001742295132","2026-11-27",0,"Atendido",1,97.87],[48607,"26111333D00FD","2026-11-27",2,"Enviado à transportadora",1,124.18],[48608,"200005843917574","2026-11-27",0,"Atendido",1,181.62],[48609,"26111A503C44C","2026-11-27",2,"Atendido",1,48.84],[48610,"702-9738434-2214581","2026-11-27",3,"Enviado à transportadora",1,277.87],[48611,"200004654846507","2026-11-27",0,"Atendido",1,60.04],[48612,"#14250","2026-11-27",1,"Atendido",1,163.3],[48613,"2611CA8305D0","2026-11-27",2,"Enviado à transportadora",1,56.75],[48614,"200007704136798","2026-11-27",0,"Enviado à transportadora",1,121.46],[48615,"200001300560756","2026-11-27",0,"Atendido",1,112.3],[48616,"#86038","2026-11-27",1,"Enviado à transportadora",1,172.2],[48617,"#35281","2026-11-27",1,"Atendido",1,198.64],[48618,"2611160D65E53","2026-11-27",2,"Enviado à transportadora",1,38.91],[48619,"261117EC9044B","2026-11-27",2,"Atendido",1,50.46],[48620,"702-2583245-1157103","2026-11-27",3,"Em andamento",3,223.66],[48621,"200005705024119","2026-11-27",0,"Em andamento",3,105.76],[48622,"200008692493713","2026-11-27",0,"Em andamento",3,112.13],[48623,"","2026-11-27",4,"Em andamento",3,125.44],[48624,"200001603806007","2026-11-27",0,"Em andamento",3,115.33],[48625,"261121D7310BE","2026-11-27",2,"Enviado à transportadora",1,193.06],[48626,"702-9141424-2635277","2026-11-28",3,"Em aberto",0,205.47],[48627,"#75831","2026-11-28",1,"Enviado à transportadora",1,58.05],[48628,"261118C9C42E4","2026-11-28",2,"Atendido",1,39.91],[48629,"2611137CB9437","2026-11-28",2,"Atendido",1,88.63],[48630,"200007099070195","2026-11-28",0,"Enviado à transportadora",1,62.04],[48631,"261123B7359EF","2026-11-28",2,"Enviado à transportadora",1,71.14],[48632,"26112489050C0","2026-11-28",2,"Em andamento",3,48.39],[48633,"2611244AB9A1D","2026-11-28",2,"Atendido",1,51.22],[48634,"LU-238342958","2026-11-28",5,"Atendido",1,326.34],[48635,"200008159310937","2026-11-28",0,"Atendido",1,107.13],[48636,"702-8518038-4138162","2026-11-28",3,"Em andamento",3,184.58],[48637,"","2026-11-28",4,"Atendido",1,249.65],[48638,"200003114110690","2026-11-28",0,"Enviado à transportadora",1,111.94],[48639,"200005768839174","2026-11-28",0,"Enviado à transportadora",1,115.44],[48640,"#52487","2026-11-28",1,"Atendido",1,59.6],[48641,"200003272494554","2026-11-28",0,"Atendido",1,234.42],[48642,"2611CB6B42E4","2026-11-28",2,"Atendido",1,59.08],[48643,"200009578575152","2026-11-28",0,"Enviado à transportadora",1,47.63],[48644,"261122874B3AA","2026-11-28",2,"Em andamento",3,20.3],[48645,"2611EF6417EA","2026-11-28",2,"Enviado à transportadora",1,32.71],[48646,"#62206","2026-11-28",1,"Atendido",1,221.42],[48647,"26119CB4D2B6","2026-11-28",2,"Atendido",1,49.2],[48648,"26111B49F3946","2026-11-28",2,"Enviado à transportadora",1,70.3],[48649,"2611160B69698","2026-11-28",2,"Em andamento",3,48.01],[48650,"702-6930323-8929002","2026-11-28",3,"Atendido",1,118.69],[48651,"200008192092457","2026-11-28",0,"Enviado à transportadora",1,118.97],[48652,"200003416283501","2026-11-28",0,"Enviado à transportadora",1,141.79],[48653,"#69862","2026-11-28",1,"Em andamento",3,159.0],[48654,"#63358","2026-11-28",1,"Em aberto",0,113.07],[48655,"200004262085980","2026-11-28",0,"Atendido",1,26.58],[48656,"#44308","2026-11-28",1,"Em aberto",0,141.74],[48657,"200003675817590","2026-11-28",0,"Atendido",1,39.36],[48658,"#47168","2026-11-28",1,"Atendido",1,534.72],[48659,"#43827","2026-11-28",1,"Em andamento",3,157.74],[48660,"200002180702240","2026-11-28",0,"Cancelado",2,121.59],[48661,"#38364","2026-11-28",1,"Atendido",1,295.15],[48662,"LU-819304178","2026-11-28",5,"Em aberto",0,68.46],[48663,"200004142601210","2026-11-28",0,"Enviado à transportadora",1,115.47],[48664,"","2026-11-28",4,"Em aberto",0,289.85],[48665,"702-2828783-4454398","2026-11-28",3,"Em andamento",3,100.15],[48666,"26115FA50493","2026-11-28",2,"Enviado à transportadora",1,217.37],[48667,"#70440","2026-11-28",1,"Enviado à transportadora",1,272.65],[48668,"200009652362564","2026-11-28",0,"Cancelado",2,115.86],[48669,"261121B37727A","2026-11-28",2,"Atendido",1,72.94],[48670,"#62024","2026-11-28",1,"Enviado à transportadora",1,75.1],[48671,"","2026-11-28",4,"Atendido",1,263.27],[48672,"200002899707200","2026-11-28",0,"Em andamento",3,134.7],[48673,"#50439","2026-11-28",1,"Enviado à transportadora",1,209.19],[48674,"200006088886257","2026-11-28",0,"Em aberto",0,122.45],[48675,"#16801","2026-11-28",1,"Atendido",1,164.82],[48676,"200005385459845","2026-11-28",0,"Em andamento",3,160.37],[48677,"261167365EBD","2026-11-28",2,"Enviado à transportadora",1,197.33],[48678,"200008413171727","2026-11-28",0,"Em andamento",3,118.06],[48679,"#67138","2026-11-28",1,"Atendido",1,136.66],[48680,"200005178375824","2026-11-28",0,"Em andamento",3,97.68],[48681,"2611EC699552","2026-11-28",2,"Enviado à transportadora",1,70.18],[48682,"2611153BD7E28","2026-11-28",2,"Enviado à transportadora",1,44.45],[48683,"200003954035459","2026-11-28",0,"Enviado à transportadora",1,117.79],[48684,"26111C5DC3451","2026-11-28",2,"Atendido",1,155.61],[48685,"200004066232229","2026-11-28",0,"Atendido",1,83.87],[48686,"2611174442F43","2026-11-28",2,"Em aberto",0,156.61],[48687,"","2026-11-28",4,"Enviado à transportadora",1,105.82],[48688,"702-7551441-5997742","2026-11-28",3,"Atendido",1,170.79],[48689,"200008653403032","2026-11-28",0,"Em aberto",0,174.69],[48690,"#76681","2026-11-28",1,"Atendido",1,378.79],[48691,"26119D62CAB2","2026-11-28",2,"Em andamento",3,24.5],[48692,"200004607396420","2026-11-28",0,"Atendido",1,100.8],[48693,"261185F7B729","2026-11-28",2,"Atendido",1,66.4],[48694,"LU-726890185","2026-11-28",5,"Atendido",1,190.74],[48695,"702-7882801-3848310","2026-11-28",3,"Atendido",1,104.32],[48696,"LU-737796260","2026-11-28",5,"Em andamento",3,199.25],[48697,"261154AD0305","2026-11-28",2,"Enviado à transportadora",1,59.94],[48698,"26111D8CBEA3C","2026-11-29",2,"Verificado",3,52.74],[48699,"200001649942095","2026-11-29",0,"Em andamento",3,102.3],[48700,"261114AEF6769","2026-11-29",2,"Cancelado",2,47.46],[48701,"200005055968974","2026-11-29",0,"Verificado",3,173.29],[48702,"200008777929142","2026-11-29",0,"Verificado",3,193.53],[48703,"26111952D0497","2026-11-29",2,"Em aberto",0,166.63],[48704,"200005655962447","2026-11-29",0,"Em andamento",3,704.37],[48705,"200008977595872","2026-11-29",0,"Em aberto",0,94.75],[48706,"200003163207991","2026-11-29",0,"Atendido",1,93.1],[48707,"#52188","2026-11-29",1,"Em andamento",3,104.49],[48708,"","2026-11-29",4,"Cancelado",2,82.27],[48709,"200002452656124","2026-11-29",0,"Em aberto",0,46.17],[48710,"200009093719204","2026-11-29",0,"Em aberto",0,111.68],[48711,"#90322","2026-11-29",1,"Em aberto",0,273.66],[48712,"200008733596921","2026-11-29",0,"Em andamento",3,124.14],[48713,"200001839302590","2026-11-29",0,"Em aberto",0,296.97],[48714,"#68202","2026-11-29",1,"Em andamento",3,120.91],[48715,"#58751","2026-11-29",1,"Atendido",1,108.63],[48716,"200006209118531","2026-11-29",0,"Em aberto",0,103.04],[48717,"LU-944999982","2026-11-29",5,"Em aberto",0,123.07],[48718,"702-2758570-3756485","2026-11-29",3,"Em aberto",0,136.36],[48719,"200002666660526","2026-11-29",0,"Atendido",1,265.84],[48720,"","2026-11-29",4,"Em aberto",0,98.61],[48721,"LU-777732214","2026-11-29",5,"Em aberto",0,44.53],[48722,"200005945132752","2026-11-29",0,"Em andamento",3,91.68],[48723,"200002705950328","2026-11-29",0,"Em aberto",0,321.42],[48724,"#32430","2026-11-29",1,"Em andamento",3,121.51],[48725,"702-2347540-1457608","2026-11-29",3,"Cancelado",2,177.84],[48726,"200003754829331","2026-11-29",0,"Em aberto",0,176.89],[48727,"#54887","2026-11-29",1,"Em aberto",0,363.79],[48728,"#57970","2026-11-29",1,"Em aberto",0,176.14],[48729,"2611402E7679","2026-11-29",2,"Em aberto",0,181.17],[48730,"200001060814611","2026-11-29",0,"Atendido",1,48.37],[48731,"2611FFDA276C","2026-11-29",2,"Em aberto",0,47.29],[48732,"2611174C4F42B","2026-11-29",2,"Em aberto",0,66.12],[48733,"","2026-11-29",4,"Em andamento",3,220.84],[48734,"26111B287C1E2","2026-11-29",2,"Em aberto",0,212.26],[48735,"2611130CD5481","2026-11-29",2,"Em aberto",0,140.8],[48736,"261122B718807","2026-11-29",2,"Em aberto",0,27.69],[48737,"200005097521802","2026-11-29",0,"Atendido",1,259.64],[48738,"702-7573827-2427871","2026-11-29",3,"Em andamento",3,218.02],[48739,"702-4673682-6652326","2026-11-29",3,"Em andamento",3,125.96],[48740,"#34192","2026-11-29",1,"Em andamento",3,219.55],[48741,"200008404986634","2026-11-29",0,"Cancelado",2,87.76],[48742,"LU-860250637","2026-11-29",5,"Em aberto",0,99.05],[48743,"LU-530636800","2026-11-29",5,"Em aberto",0,297.27],[48744,"26111A5466C31","2026-11-29",2,"Em andamento",3,60.96],[48745,"26116FA46DE8","2026-11-29",2,"Em aberto",0,37.28],[48746,"LU-602591391","2026-11-29",5,"Em aberto",0,53.68],[48747,"200008038709274","2026-11-29",0,"Em andamento",3,64.52],[48748,"26111FA0FB457","2026-11-29",2,"Em aberto",0,121.77],[48749,"200007852186261","2026-11-29",0,"Em aberto",0,68.19],[48750,"2611113842142","2026-11-29",2,"Em aberto",0,70.71],[48751,"26112237A1E5F","2026-11-29",2,"Em aberto",0,65.26],[48752,"26117EC6DCF2","2026-11-29",2,"Em andamento",3,45.88],[48753,"#49825","2026-11-29",1,"Em aberto",0,133.32],[48754,"26111AB715C8D","2026-11-29",2,"Atendido",1,83.03],[48755,"#22551","2026-11-29",1,"Em andamento",3,190.19],[48756,"200007151130133","2026-11-29",0,"Verificado",3,340.75],[48757,"702-2865069-9711876","2026-11-29",3,"Em andamento",3,361.73],[48758,"200003708048143","2026-11-29",0,"Em aberto",0,57.49],[48759,"702-2427572-8386207","2026-11-29",3,"Em aberto",0,167.71],[48760,"#34059","2026-11-29",1,"Em aberto",0,224.73],[48761,"2611217C90D24","2026-11-29",2,"Em aberto",0,96.27],[48762,"200006766775558","2026-11-29",0,"Em aberto",0,109.94],[48763,"#44656","2026-11-30",1,"Em andamento",3,251.79],[48764,"#67431","2026-11-30",1,"Cancelado",2,229.29],[48765,"2611A321197E","2026-11-30",2,"Em aberto",0,102.79],[48766,"702-8533565-8977580","2026-11-30",3,"Em aberto",0,456.02],[48767,"702-6485405-7192221","2026-11-30",3,"Cancelado",2,223.37],[48768,"200007381674721","2026-11-30",0,"Em aberto",0,124.37],[48769,"#52728","2026-11-30",1,"Atendido",1,274.28],[48770,"200005717862182","2026-11-30",0,"Em andamento",3,78.93],[48771,"2611168BFE77B","2026-11-30",2,"Em aberto",0,81.99],[48772,"26115FAACF6B","2026-11-30",2,"Em aberto",0,40.01],[48773,"2611161E152DC","2026-11-30",2,"Em aberto",0,169.61],[48774,"#12431","2026-11-30",1,"Em aberto",0,144.31],[48775,"200006692537623","2026-11-30",0,"Atendido",1,99.83],[48776,"#70558","2026-11-30",1,"Em aberto",0,151.68],[48777,"200004131797688","2026-11-30",0,"Em andamento",3,239.31],[48778,"#25834","2026-11-30",1,"Em andamento",3,288.47],[48779,"261116ABD96F9","2026-11-30",2,"Verificado",3,100.05],[48780,"2611E123A91D","2026-11-30",2,"Atendido",1,125.66],[48781,"200003542334141","2026-11-30",0,"Em andamento",3,217.65],[48782,"200008677778241","2026-11-30",0,"Verificado",3,202.59],[48783,"#79344","2026-11-30",1,"Verificado",3,468.23],[48784,"200007358006147","2026-11-30",0,"Em aberto",0,76.0],[48785,"#51451","2026-11-30",1,"Em aberto",0,242.83],[48786,"702-1911025-5762942","2026-11-30",3,"Verificado",3,164.21],[48787,"261120F41EA6F","2026-11-30",2,"Cancelado",2,115.22],[48788,"#88938","2026-11-30",1,"Em aberto",0,243.23],[48789,"200002191507795","2026-11-30",0,"Em aberto",0,67.49],[48790,"2611CCCDA5F7","2026-11-30",2,"Em andamento",3,91.35],[48791,"26111C10B9D38","2026-11-30",2,"Em aberto",0,115.02],[48792,"200008680789088","2026-11-30",0,"Em andamento",3,124.82],[48793,"26111534D1A98","2026-11-30",2,"Em aberto",0,148.22],[48794,"200001723178906","2026-11-30",0,"Em aberto",0,185.2],[48795,"200005077514054","2026-11-30",0,"Em aberto",0,149.55],[48796,"#29131","2026-11-30",1,"Em andamento",3,313.79],[48797,"#95315","2026-11-30",1,"Em aberto",0,210.29],[48798,"26111EB9A5052","2026-11-30",2,"Cancelado",2,71.79],[48799,"#21830","2026-11-30",1,"Atendido",1,363.29],[48800,"26111E4B0AD20","2026-11-30",2,"Em aberto",0,93.67],[48801,"#33492","2026-11-30",1,"Verificado",3,136.81],[48802,"","2026-11-30",4,"Verificado",3,174.19],[48803,"2611D5E549C4","2026-11-30",2,"Verificado",3,56.07],[48804,"200006580046945","2026-11-30",0,"Em aberto",0,124.92],[48805,"26111C796F84C","2026-11-30",2,"Em aberto",0,44.02],[48806,"702-9770393-9855824","2026-11-30",3,"Atendido",1,141.23],[48807,"#65059","2026-11-30",1,"Verificado",3,134.84],[48808,"2611186AD9205","2026-11-30",2,"Verificado",3,69.85],[48809,"#93997","2026-11-30",1,"Em aberto",0,109.24],[48810,"200001103080890","2026-11-30",0,"Em andamento",3,190.0],[48811,"#89819","2026-11-30",1,"Em andamento",3,151.66],[48812,"702-1322636-9175219","2026-11-30",3,"Em andamento",3,75.21],[48813,"2611219A9151F","2026-11-30",2,"Verificado",3,70.59],[48814,"26111C5410252","2026-11-30",2,"Em andamento",3,128.86],[48815,"#33640","2026-11-30",1,"Atendido",1,655.99],[48816,"","2026-11-30",4,"Em aberto",0,158.75],[48817,"702-8366848-1851432","2026-11-30",3,"Em aberto",0,150.87],[48818,"LU-166761362","2026-11-30",5,"Cancelado",2,78.41],[48819,"200004439801438","2026-11-30",0,"Em andamento",3,174.61],[48820,"2611B64425A8","2026-11-30",2,"Em aberto",0,119.92],[48821,"200002190849975","2026-11-30",0,"Em aberto",0,119.52],[48822,"200005944119997","2026-11-30",0,"Cancelado",2,94.69],[48823,"#59637","2026-11-30",1,"Em aberto",0,107.98],[48824,"26111DAC51487","2026-11-30",2,"Em aberto",0,59.0],[48825,"200004731229844","2026-11-30",0,"Em aberto",0,86.9],[48826,"LU-219916452","2026-11-30",5,"Em aberto",0,64.76],[48827,"200009346509258","2026-11-30",0,"Verificado",3,164.48],[48828,"261119D0537AC","2026-11-30",2,"Verificado",3,94.85],[48829,"200001152213346","2026-11-30",0,"Em aberto",0,62.36]]}</script>
+<script>
+{
+const ICONES = {
+  "search": '<path d="m21 21l-4.34-4.34"/><circle cx="11" cy="11" r="8"/>',
+  "arrow-up-down": '<path d="m21 16l-4 4l-4-4m4 4V4M3 8l4-4l4 4M7 4v16"/>',
+  "x": '<path d="M18 6L6 18M6 6l12 12"/>',
+  "circle-check": '<circle cx="12" cy="12" r="10"/><path d="m16 9l-5.5 5.5L8 12"/>',
+  "clock": '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
+  "circle-x": '<circle cx="12" cy="12" r="10"/><path d="m15 9l-6 6m0-6l6 6"/>',
+  "ellipsis": '<circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/>',
+  "copy": '<rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
+  "check": '<path d="M20 6L9 17l-5-5"/>',
+  "chevron-left": '<path d="m15 18l-6-6l6-6"/>',
+  "chevron-right": '<path d="m9 18l6-6l-6-6"/>'
+};
+// Ícones Lucide (via Iconify / better-icons). Um SVG por ícone, cor por currentColor, traço 1,5 ao lado de texto regular.
+const icone = (n) => `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONES[n] || ""}</svg>`;
+for (const el of document.querySelectorAll(".ic-slot")) el.outerHTML = icone(el.dataset.ic).replace('class="ic"', `class="ic ${el.classList.contains("a") ? "a" : el.classList.contains("b") ? "b" : ""}"`);
+
+const D = JSON.parse(document.getElementById("dados").textContent);
+const CATS = ["Em aberto", "Atendido", "Cancelado", "Outras"];
+const CAT_ICONE = ["clock", "circle-check", "circle-x", "ellipsis"];
+const CAT_COR = ["var(--warn)", "var(--ok)", "var(--bad)", "var(--neu)"];
+const CORES = ["var(--s1)", "var(--s2)", "var(--s3)", "var(--s4)", "var(--s5)", "var(--s6)", "var(--s7)", "var(--s8)"];
+const esc = (v) => String(v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+const P = D.pedidos.map((r) => ({ num: r[0], loja: r[1], data: r[2], c: r[3], sit: r[4], cat: r[5], tot: r[6] }));
+const CAN = D.canais;
+const cor = (i) => CORES[i % CORES.length];
+
+const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+const R = (v) => brl.format(v);
+const N = (v) => v.toLocaleString("pt-BR");
+const pct = (v) => (v * 100).toLocaleString("pt-BR", { maximumFractionDigits: 1 }) + "%";
+const curto = (v) => v >= 1000 ? "R$ " + (v / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 1 }) + " mil" : "R$ " + Math.round(v);
+const SEM = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
+const SEM_LONGO = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
+const dt = (iso) => { const [y, m, d] = iso.split("-").map(Number); return new Date(y, m - 1, d); };
+const ddmm = (iso) => iso.slice(8, 10) + "/" + iso.slice(5, 7);
+const ddmmaaaa = (iso) => ddmm(iso) + "/" + iso.slice(0, 4);
+const isoLocal = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
+const DIAS = [];
+for (let d = dt(D.inicio); d <= dt(D.fim); d.setDate(d.getDate() + 1)) DIAS.push(isoLocal(d));
+const DIA_IDX = Object.fromEntries(DIAS.map((d, i) => [d, i]));
+
+const st = { ativos: new Set(CAN.map((_, i) => i)), canc: !!D.incluirCancelados, dia: null, busca: "", cat: -1, ord: { k: "data", d: 1 }, pag: 1, por: matchMedia("(max-width:600px)").matches ? 10 : 20 };
+const entra = (p) => st.canc || p.cat !== 2;
+
+function calcular() {
+  const base = P.filter((p) => st.ativos.has(p.c));
+  const porCanal = CAN.map(() => ({ n: 0, canc: 0, nf: 0, fat: 0, cats: [0, 0, 0, 0] }));
+  const porDia = DIAS.map(() => ({ fat: 0, n: 0, nf: 0, canc: 0, can: CAN.map(() => 0) }));
+  for (const p of base) {
+    const c = porCanal[p.c], d = porDia[DIA_IDX[p.data]];
+    c.n++; c.cats[p.cat]++; if (p.cat === 2) c.canc++;
+    if (d) { d.n++; if (p.cat === 2) d.canc++; }
+    if (entra(p)) { c.nf++; c.fat += p.tot; if (d) { d.nf++; d.fat += p.tot; d.can[p.c] += p.tot; } }
+  }
+  const t = porCanal.reduce((a, c) => ({ n: a.n + c.n, canc: a.canc + c.canc, nf: a.nf + c.nf, fat: a.fat + c.fat }), { n: 0, canc: 0, nf: 0, fat: 0 });
+  const ordem = [...st.ativos].sort((a, b) => porCanal[b].fat - porCanal[a].fat);
+  return { base, porCanal, porDia, t, ordem };
+}
+
+function spark(vals) {
+  const max = Math.max(...vals), min = Math.min(...vals), n = vals.length;
+  if (n < 2 || max === min) return `<svg viewBox="0 0 120 30" preserveAspectRatio="none" aria-hidden="true"><line x1="0" y1="15" x2="120" y2="15" stroke="currentColor" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg>`;
+  const pts = vals.map((v, i) => `${(i / (n - 1)) * 120},${27 - ((v - min) / (max - min)) * 24}`).join(" ");
+  return `<svg viewBox="0 0 120 30" preserveAspectRatio="none" aria-hidden="true"><polyline points="${pts}" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>`;
+}
+
+function cabecalho(k) {
+  const { t, porCanal, ordem } = k;
+  const periodo = DIAS.length === 7 ? "da semana" : "do período";
+  let h1;
+  if (!t.n) h1 = "Nenhum pedido nos canais selecionados";
+  else if (ordem.length === 1) h1 = `${CAN[ordem[0]]}: ${R(t.fat)} em ${N(t.n)} pedidos`;
+  else h1 = `${CAN[ordem[0]]} lidera o faturamento ${periodo} com ${pct(t.fat ? porCanal[ordem[0]].fat / t.fat : 0)}`;
+  document.getElementById("titulo").textContent = h1;
+  document.getElementById("sub").textContent = `Pedidos de ${ddmm(D.inicio)} a ${ddmmaaaa(D.fim)} em ${ordem.length} ${ordem.length === 1 ? "canal" : "canais"} de venda, lidos pela API v3 do Bling.`;
+  document.getElementById("amostra").hidden = !D.demo;
+  document.getElementById("origem").textContent = `API v3 do Bling, ${N(P.length)} pedidos lidos. Painel gerado em ${D.gerado}.`;
+  document.title = `Pedidos ${ddmm(D.inicio)} a ${ddmm(D.fim)}`;
+}
+
+function indicadores(k) {
+  const { t, porDia } = k;
+  const tkDia = porDia.map((d) => d.nf ? d.fat / d.nf : 0);
+  const tiles = [
+    ["Faturamento bruto", R(t.fat), spark(porDia.map((d) => d.fat)), `média de ${R(t.fat / DIAS.length)} por dia`],
+    ["Pedidos", N(t.n), spark(porDia.map((d) => d.n)), `${N(t.nf)} entram no faturamento`],
+    ["Ticket médio", R(t.nf ? t.fat / t.nf : 0), spark(tkDia), tkDia.some((v) => v) ? `de ${R(Math.min(...tkDia.filter((v) => v)))} a ${R(Math.max(...tkDia))} por dia` : "sem pedidos faturados"],
+    ["Cancelamento", pct(t.n ? t.canc / t.n : 0), spark(porDia.map((d) => d.n ? d.canc / d.n : 0)), `${N(t.canc)} ${t.canc === 1 ? "pedido cancelado" : "pedidos cancelados"}`],
+  ];
+  document.getElementById("kpis").innerHTML = tiles.map(([r, v, s, n]) => `<div class="kpi"><p>${r}</p><b class="num">${v}</b><small>${n}</small>${s}</div>`).join("");
+}
+
+function filtrosUI() {
+  document.getElementById("chips").innerHTML = CAN.map((nome, i) => `<button type="button" class="chip" data-i="${i}" aria-pressed="${st.ativos.has(i)}" style="--c:${cor(i)}"><i></i>${esc(nome)}</button>`).join("");
+  document.getElementById("cancFora").setAttribute("aria-pressed", String(!st.canc));
+  document.getElementById("cancDentro").setAttribute("aria-pressed", String(st.canc));
+  document.getElementById("limpar").hidden = st.ativos.size === CAN.length && st.canc === !!D.incluirCancelados && st.dia === null && !st.busca && st.cat === -1;
+}
+
+function passo(max) {
+  if (max <= 0) return 1;
+  const bruto = max / 4, pot = 10 ** Math.floor(Math.log10(bruto));
+  for (const f of [1, 2, 2.5, 5, 10]) if (bruto <= f * pot) return f * pot;
+  return 10 * pot;
+}
+
+let ultimo = null;
+function graficoDia() {
+  const k = ultimo, s = document.getElementById("svgDia");
+  const W = s.clientWidth, H = s.clientHeight;
+  if (!W || !H) return;
+  const estreito = W < 520;
+  const m = { l: estreito ? 46 : 58, r: 8, t: 26, b: 30 };
+  const iw = W - m.l - m.r, ih = H - m.t - m.b;
+  const max = Math.max(0, ...k.porDia.map((d) => d.fat));
+  const step = passo(max), topo = Math.max(step, Math.ceil(max / step) * step);
+  const y = (v) => m.t + ih - (v / topo) * ih;
+  const banda = iw / DIAS.length, bw = Math.min(64, banda * 0.64);
+  const pico = k.porDia.reduce((a, d, i) => (d.fat > k.porDia[a].fat ? i : a), 0);
+  const pulo = banda < (estreito ? 38 : 52) ? Math.ceil((estreito ? 38 : 52) / banda) : 1;
+  let g = "";
+  for (let v = 0; v <= topo + 1e-6; v += step) {
+    g += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)" stroke-width="1"/>`;
+    g += `<text x="${m.l - 8}" y="${y(v) + 4}" text-anchor="end">${v ? curto(v) : "0"}</text>`;
+  }
+  const ord = [...k.ordem];
+  DIAS.forEach((dia, i) => {
+    const d = k.porDia[i], x = m.l + banda * i + (banda - bw) / 2;
+    const apagado = st.dia !== null && st.dia !== dia ? ' opacity="0.3"' : "";
+    let acc = 0, segs = "";
+    const visiveis = ord.filter((c) => d.can[c] > 0);
+    visiveis.forEach((c, j) => {
+      const h = (d.can[c] / topo) * ih, y0 = m.t + ih - acc - h;
+      const hh = Math.max(acc > 0 ? h - 2 : h, 0.5);
+      if (j === visiveis.length - 1) {
+        const r = Math.min(4, hh / 2, bw / 2);
+        segs += `<path d="M${x},${y0 + hh}V${y0 + r}Q${x},${y0} ${x + r},${y0}H${x + bw - r}Q${x + bw},${y0} ${x + bw},${y0 + r}V${y0 + hh}Z" fill="${cor(c)}"/>`;
+      } else segs += `<rect x="${x}" y="${y0}" width="${bw}" height="${hh}" fill="${cor(c)}"/>`;
+      acc += h;
+    });
+    g += `<g${apagado}>${segs}</g>`;
+    if (i % pulo === 0) {
+      const w = dt(dia).getDay();
+      g += `<text x="${x + bw / 2}" y="${H - 8}" text-anchor="middle">${estreito ? ddmm(dia) : SEM[w] + " " + ddmm(dia)}</text>`;
+    }
+    if (i === pico && d.fat > 0) g += `<text class="forte" x="${x + bw / 2}" y="${y(d.fat) - 8}" text-anchor="middle">${curto(d.fat)}</text>`;
+    g += `<rect class="alvo" data-i="${i}" x="${m.l + banda * i}" y="${m.t}" width="${banda}" height="${ih}" fill="transparent" tabindex="0" role="button" aria-label="${esc(ddmmaaaa(dia))}: ${esc(R(d.fat))}, ${d.n} pedidos" style="cursor:pointer"/>`;
+  });
+  s.innerHTML = g;
+  const pd = k.porDia[pico];
+  const outros = k.porDia.filter((_, i) => i !== pico);
+  const mediaOutros = outros.length ? outros.reduce((a, d) => a + d.fat, 0) / outros.length : 0;
+  document.getElementById("hDia").textContent = pd.fat > 0 && DIAS.length > 1
+    ? `Pico de ${R(pd.fat)} em ${SEM_LONGO[dt(DIAS[pico]).getDay()]}, ${ddmm(DIAS[pico])}`
+    : "Faturamento bruto por dia";
+  document.getElementById("aDia").textContent = mediaOutros > 0 && DIAS.length > 1
+    ? `Média dos outros dias: ${R(mediaOutros)}. Cada cor é um canal, como nos filtros acima; clique em uma barra para ver os pedidos do dia.`
+    : "Cada cor é um canal, como nos filtros acima. Clique em uma barra para ver os pedidos do dia.";
+}
+
+function dica(i, ev) {
+  const tip = document.getElementById("tip"), fig = document.getElementById("fig"), d = ultimo.porDia[i];
+  const linhas = ultimo.ordem.filter((c) => d.can[c] > 0).map((c) => `<div><span><i style="--c:${cor(c)}"></i>${esc(CAN[c])}</span><span class="num">${R(d.can[c])}</span></div>`).join("");
+  tip.innerHTML = `<strong>${SEM_LONGO[dt(DIAS[i]).getDay()]}, ${ddmmaaaa(DIAS[i])}</strong>${linhas || "<div>Sem faturamento</div>"}<div class="tot"><span>${N(d.n)} pedidos</span><span class="num">${R(d.fat)}</span></div>`;
+  tip.hidden = false;
+  const r = fig.getBoundingClientRect(), tw = tip.offsetWidth, th = tip.offsetHeight;
+  const px = ev && ev.clientX ? ev.clientX - r.left : (i + 0.5) * (r.width / DIAS.length);
+  const py = ev && ev.clientY ? ev.clientY - r.top : 40;
+  tip.style.left = Math.max(0, Math.min(r.width - tw, px + 14 + tw > r.width ? px - tw - 14 : px + 14)) + "px";
+  tip.style.top = Math.max(0, Math.min(r.height - th, py - th / 2)) + "px";
+}
+
+function canais(k) {
+  const el = document.getElementById("canais");
+  if (!k.t.n) { el.innerHTML = '<p class="vazio">Selecione ao menos um canal.</p>'; return; }
+  const max = Math.max(...k.ordem.map((c) => k.porCanal[c].fat), 1);
+  el.innerHTML = k.ordem.map((c) => {
+    const x = k.porCanal[c];
+    return `<div class="cr" style="--c:${cor(c)}"><span class="nm"><i></i>${esc(CAN[c])}</span><span class="num">${R(x.fat)}</span><span class="bar" style="width:${Math.max(1, (x.fat / max) * 100)}%"></span><small><span class="num">${pct(k.t.fat ? x.fat / k.t.fat : 0)}</span> do total, ${N(x.nf)} pedidos, ticket <span class="num">${R(x.nf ? x.fat / x.nf : 0)}</span></small></div>`;
+  }).join("");
+}
+
+function notas(k) {
+  const { t, porCanal, ordem, base } = k, itens = [];
+  if (ordem.length >= 2 && t.fat) {
+    const a = ordem[0], b = ordem[1], soma = (porCanal[a].fat + porCanal[b].fat) / t.fat;
+    const resto = ordem.length - 2;
+    itens.push([pct(soma), `do faturamento veio de ${CAN[a]} e ${CAN[b]}.` + (resto ? ` ${resto === 1 ? "O outro canal ficou" : `Os outros ${resto} canais ficaram`} com o restante.` : "")]);
+  }
+  if (ordem.length >= 2 && t.fat && t.n) {
+    const gap = ordem.map((c) => [c, porCanal[c].n / t.n - porCanal[c].fat / t.fat]).sort((x, y) => y[1] - x[1])[0];
+    if (gap[1] > 0.03) {
+      const c = gap[0];
+      itens.push([pct(porCanal[c].n / t.n), `dos pedidos vieram de ${CAN[c]}, que trouxe ${pct(porCanal[c].fat / t.fat)} do faturamento. Cada pedido ali vale menos e ocupa a mesma separação e expedição.`]);
+    }
+  }
+  const cand = ordem.filter((c) => porCanal[c].n >= 10).sort((a, b) => porCanal[b].canc / porCanal[b].n - porCanal[a].canc / porCanal[a].n);
+  if (cand.length >= 2 && t.canc) {
+    const c = cand[0], x = porCanal[c];
+    itens.push([pct(x.canc / x.n), `é a taxa de cancelamento de ${CAN[c]} (${N(x.canc)} de ${N(x.n)} pedidos), a maior entre os canais. A média geral ficou em ${pct(t.canc / t.n)}.`]);
+  }
+  const pend = base.filter((p) => p.cat === 0 || p.cat === 3);
+  if (pend.length) itens.push([N(pend.length), `pedidos ainda não foram atendidos nem cancelados. Somam ${R(pend.reduce((s, p) => s + p.tot, 0))}.`]);
+  document.getElementById("notas").innerHTML = itens.map(([b, p]) => `<li><b class="num">${esc(b)}</b><p>${esc(p)}</p></li>`).join("");
+  document.getElementById("notas").hidden = !itens.length;
+}
+
+function situacao(k) {
+  const { porCanal, ordem, t } = k;
+  const tot = [0, 0, 0, 0];
+  ordem.forEach((c) => porCanal[c].cats.forEach((v, j) => (tot[j] += v)));
+  document.getElementById("legSit").innerHTML = CATS.map((n, j) => `<span style="--c:${CAT_COR[j]}">${icone(CAT_ICONE[j])}${n} <span class="num">${N(tot[j])}</span></span>`).join("");
+  document.getElementById("hSit").textContent = t.n ? `${pct(tot[1] / t.n)} dos pedidos já foram atendidos` : "Situação dos pedidos";
+  const linha = (nome, cats, n, cl) => `<div class="sr"><span${cl ? "" : ' class="cn"'}>${cl ? "Total" : `<i style="--c:${cor(nome)}"></i>${esc(CAN[nome])}`}</span><div class="st" role="img" aria-label="${cats.map((v, j) => `${CATS[j]}: ${v}`).join(", ")}">${cats.map((v, j) => v ? `<span style="--c:${CAT_COR[j]};flex-grow:${v}" title="${CATS[j]}: ${v}">${v / n >= 0.07 ? v : ""}</span>` : "").join("")}</div><span class="n num">${N(n)}</span></div>`;
+  document.getElementById("sit").innerHTML = t.n ? ordem.map((c) => linha(c, porCanal[c].cats, porCanal[c].n, false)).join("") + linha(null, tot, t.n, true) : '<p class="vazio">Sem pedidos para mostrar.</p>';
+}
+
+function tabelaCanal(k) {
+  const { porCanal, ordem, t } = k;
+  const tk = ordem.filter((c) => porCanal[c].nf).map((c) => [c, porCanal[c].fat / porCanal[c].nf]).sort((a, b) => a[1] - b[1]);
+  document.getElementById("hTab").textContent = tk.length >= 2 ? `${CAN[tk[tk.length - 1][0]]} tem o maior ticket médio, ${R(tk[tk.length - 1][1])}; ${CAN[tk[0][0]]}, o menor, ${R(tk[0][1])}` : "Desempenho por canal";
+  const linhas = ordem.map((c) => { const x = porCanal[c]; return `<tr><td><span class="cn"><i style="--c:${cor(c)}"></i>${esc(CAN[c])}</span></td><td class="r num">${N(x.n)}</td><td class="r num">${N(x.canc)}</td><td class="r num">${R(x.fat)}</td><td class="r num">${R(x.nf ? x.fat / x.nf : 0)}</td><td class="r num">${pct(t.fat ? x.fat / t.fat : 0)}</td></tr>`; }).join("");
+  document.getElementById("tabCanal").innerHTML = `<thead><tr><th>Canal</th><th class="r">Pedidos</th><th class="r">Cancelados</th><th class="r">Faturamento bruto</th><th class="r">Ticket médio</th><th class="r">% do faturamento</th></tr></thead><tbody>${linhas}</tbody><tfoot><tr><td>Total</td><td class="r num">${N(t.n)}</td><td class="r num">${N(t.canc)}</td><td class="r num">${R(t.fat)}</td><td class="r num">${R(t.nf ? t.fat / t.nf : 0)}</td><td class="r num">${t.fat ? "100%" : "0%"}</td></tr></tfoot>`;
+}
+
+function pedidosFiltrados(k) {
+  const b = st.busca.trim().toLowerCase();
+  const lista = k.base.filter((p) => (st.dia === null || p.data === st.dia) && (st.cat < 0 || p.cat === st.cat) && (!b || String(p.num).includes(b) || p.loja.toLowerCase().includes(b)));
+  const { k: chave, d } = st.ord;
+  const val = { data: (p) => p.data + String(p.num).padStart(10, "0"), num: (p) => p.num, canal: (p) => CAN[p.c], sit: (p) => p.sit, tot: (p) => p.tot }[chave];
+  return lista.sort((a, z) => { const A = val(a), Z = val(z); return (A < Z ? -1 : A > Z ? 1 : 0) * d; });
+}
+
+function tabelaPedidos(k) {
+  const lista = pedidosFiltrados(k), paginas = Math.max(1, Math.ceil(lista.length / st.por));
+  st.pag = Math.min(st.pag, paginas);
+  const ini = (st.pag - 1) * st.por, pagina = lista.slice(ini, ini + st.por);
+  const th = (key, rot, r) => `<th${r ? ' class="r"' : ""}><button type="button" data-ord="${key}"${st.ord.k === key ? " data-on" : ""} aria-label="Ordenar por ${rot}">${rot}${icone("arrow-up-down")}</button></th>`;
+  const corpo = pagina.map((p) => `<tr><td data-l="Data" class="num">${ddmmaaaa(p.data)}</td><td data-l="Nº" class="num">${p.num}</td><td data-l="Nº na loja">${esc(p.loja || "Sem número")}</td><td data-l="Canal"><span class="cn"><i style="--c:${cor(p.c)}"></i>${esc(CAN[p.c])}</span></td><td data-l="Situação"><span class="sitc" style="--c:${CAT_COR[p.cat]}">${icone(CAT_ICONE[p.cat])}${esc(p.sit)}</span></td><td data-l="Total" class="r num">${R(p.tot)}</td></tr>`).join("");
+  document.getElementById("tabPed").innerHTML = `<thead><tr>${th("data", "Data")}${th("num", "Nº")}<th>Nº na loja</th>${th("canal", "Canal")}${th("sit", "Situação")}${th("tot", "Total", true)}</tr></thead><tbody>${corpo || '<tr><td colspan="6" class="vazio">Nenhum pedido com esses filtros.</td></tr>'}</tbody>`;
+  document.getElementById("conta").textContent = `${N(lista.length)} ${lista.length === 1 ? "pedido" : "pedidos"}`;
+  document.getElementById("pagTxt").textContent = `Página ${st.pag} de ${paginas}`;
+  document.getElementById("ant").disabled = st.pag <= 1;
+  document.getElementById("prox").disabled = st.pag >= paginas;
+  document.getElementById("diaSel").innerHTML = st.dia ? `<span class="diachip">Dia ${ddmm(st.dia)}<button type="button" id="tiraDia" aria-label="Remover filtro de dia">${icone("x")}</button></span>` : "";
+  document.getElementById("hPed").textContent = st.dia ? `Pedidos de ${SEM_LONGO[dt(st.dia).getDay()]}, ${ddmmaaaa(st.dia)}` : "Pedidos do período";
+}
+
+function render() {
+  ultimo = calcular();
+  cabecalho(ultimo); indicadores(ultimo); filtrosUI(); graficoDia(); canais(ultimo);
+  notas(ultimo); situacao(ultimo); tabelaCanal(ultimo); tabelaPedidos(ultimo);
+}
+
+document.getElementById("fCat").insertAdjacentHTML("beforeend", CATS.map((n, j) => `<option value="${j}">${n}</option>`).join(""));
+document.getElementById("chips").addEventListener("click", (e) => {
+  const b = e.target.closest(".chip"); if (!b) return;
+  const i = Number(b.dataset.i);
+  if (st.ativos.has(i) && st.ativos.size > 1) st.ativos.delete(i); else st.ativos.add(i);
+  st.pag = 1; render();
+});
+document.getElementById("cancFora").addEventListener("click", () => { st.canc = false; render(); });
+document.getElementById("cancDentro").addEventListener("click", () => { st.canc = true; render(); });
+document.getElementById("limpar").addEventListener("click", () => {
+  st.ativos = new Set(CAN.map((_, i) => i)); st.canc = !!D.incluirCancelados; st.dia = null; st.busca = ""; st.cat = -1; st.pag = 1;
+  document.getElementById("busca").value = ""; document.getElementById("fCat").value = "-1"; render();
+});
+const svg = document.getElementById("svgDia");
+const escolheDia = (i) => { st.dia = st.dia === DIAS[i] ? null : DIAS[i]; st.pag = 1; render(); };
+svg.addEventListener("mousemove", (e) => { const a = e.target.closest(".alvo"); if (a) dica(Number(a.dataset.i), e); else document.getElementById("tip").hidden = true; });
+svg.addEventListener("mouseleave", () => { document.getElementById("tip").hidden = true; });
+svg.addEventListener("click", (e) => { const a = e.target.closest(".alvo"); if (a) escolheDia(Number(a.dataset.i)); });
+svg.addEventListener("focusin", (e) => { const a = e.target.closest(".alvo"); if (a) dica(Number(a.dataset.i)); });
+svg.addEventListener("focusout", () => { document.getElementById("tip").hidden = true; });
+svg.addEventListener("keydown", (e) => { const a = e.target.closest(".alvo"); if (a && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); escolheDia(Number(a.dataset.i)); } });
+document.getElementById("busca").addEventListener("input", (e) => { st.busca = e.target.value; st.pag = 1; tabelaPedidos(ultimo); filtrosUI(); });
+document.getElementById("fCat").addEventListener("change", (e) => { st.cat = Number(e.target.value); st.pag = 1; tabelaPedidos(ultimo); filtrosUI(); });
+document.getElementById("tabPed").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-ord]"); if (!b) return;
+  const key = b.dataset.ord; st.ord = { k: key, d: st.ord.k === key ? -st.ord.d : key === "tot" ? -1 : 1 }; tabelaPedidos(ultimo);
+});
+document.getElementById("diaSel").addEventListener("click", (e) => { if (e.target.closest("#tiraDia")) { st.dia = null; render(); } });
+document.getElementById("ant").addEventListener("click", () => { st.pag--; tabelaPedidos(ultimo); });
+document.getElementById("prox").addEventListener("click", () => { st.pag++; tabelaPedidos(ultimo); });
+document.getElementById("copiar").addEventListener("click", async (e) => {
+  const btn = e.currentTarget, txt = document.getElementById("copiarTxt");
+  const q = (v) => `"${String(v).replace(/"/g, '""')}"`;
+  const csv = ["Data;Numero;Numero na loja;Canal;Situacao;Total"].concat(pedidosFiltrados(ultimo).map((p) => [ddmmaaaa(p.data), p.num, q(p.loja), q(CAN[p.c]), q(p.sit), p.tot.toFixed(2).replace(".", ",")].join(";"))).join("\n");
+  try { await navigator.clipboard.writeText(csv); btn.classList.add("ok"); txt.textContent = "Copiado"; }
+  catch { txt.textContent = "Não foi possível copiar"; }
+  setTimeout(() => { btn.classList.remove("ok"); txt.textContent = "Copiar CSV"; }, 1800);
+});
+const ro = new ResizeObserver(() => { if (ultimo) graficoDia(); });
+ro.observe(svg);
+render();
+}
+</script>
+</body>
+</html>

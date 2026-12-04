@@ -1,0 +1,10 @@
+[project]
+name = "bling-relatorio-pedidos"
+version = "1.0.0"
+description = "Relatório multicanal de pedidos via API v3 do Bling, exportado para Excel."
+requires-python = ">=3.11"
+dependencies = ["requests>=2.31", "pandas>=2.1", "openpyxl>=3.1", "python-dotenv>=1.0"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]

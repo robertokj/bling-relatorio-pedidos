@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pedidos multicanal</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE  trabalho: painel semanal de vendas lido por quem decide, no padrão de editoria de gráficos de jornal
+   IDEA   o fechamento semanal impresso do comercial: manchete com o achado, números à direita, gráfico grande
+   PICTURE barras empilhadas de faturamento por dia e canal, ocupando a largura útil da primeira tela
+   COLOUR branco, tinta quase preta, planos de concreto #e9e8e4; cores de canal na paleta categórica validada; amarelo só no aviso de amostra
+   TYPE   Hanken Grotesk 600 nos títulos, 400 no texto; números tabulares
+   LAYOUT laptop: manchete à esquerda, 4 indicadores à direita, filtros numa linha, gráfico 2/3 + canais 1/3; celular: tudo empilhado */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#141413);--band:light-dark(#e9e8e4,#1d1d1b);--card:light-dark(#ffffff,#1b1b19);
+--ink:light-dark(#141414,#f0efeb);--ink2:light-dark(#5b5b57,#a6a5a0);--line:light-dark(#e4e3df,#2f2f2c);--hover:light-dark(#f4f3f0,#232321);
+--s1:light-dark(#257de0,#338ced);--s2:light-dark(#f47230,#e76624);--s3:light-dark(#00b894,#00a888);--s4:light-dark(#f2a600,#d28e05);
+--s5:light-dark(#ee7fac,#e24d8b);--s6:light-dark(#008a17,#0aac23);--s7:light-dark(#6a4ce2,#9887ef);--s8:light-dark(#ec4647,#eb6263);
+--ok:#0aac23;--warn:#fbb315;--neu:light-dark(#a3a39e,#6f6e69);--bad:#dc3c3d;--amostra:#ffe600;
+--sh:0 0 0 1px light-dark(oklch(0 0 0/.07),oklch(1 0 0/.08)),0 1px 2px -1px light-dark(oklch(0 0 0/.07),transparent),0 2px 4px 0 light-dark(oklch(0 0 0/.04),transparent);
+--ease:cubic-bezier(.2,0,0,1)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Hanken Grotesk",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+h1,h2{text-wrap:balance;letter-spacing:-.02em;margin:0}p,li{text-wrap:pretty}
+.wrap{max-width:1240px;margin:0 auto;padding-inline:max(16px,4vw)}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.ic{width:1.15em;height:1.15em;flex:none;vertical-align:-.2em}
+@keyframes rise{from{opacity:0;translate:0 8px}to{opacity:1;translate:0 0}}
+.rise{animation:rise .5s var(--ease) both}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:var(--band);padding-block:clamp(24px,3.5vw,44px) 18px}
+.head{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:28px 40px;align-items:start}
+h1{font-size:clamp(28px,3.1vw,42px);line-height:1.05;font-weight:600;max-width:19ch}
+.sub{color:var(--ink2);margin:14px 0 0;max-width:58ch}
+.amostra{display:inline-block;margin:14px 0 0;padding:3px 10px;border-radius:6px;background:var(--amostra);color:#141414;font-size:14px;font-weight:500}
+.kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:var(--line);border-radius:14px;overflow:hidden;box-shadow:var(--sh)}
+.kpi{background:var(--card);padding:12px 16px 8px}
+.kpi p{margin:0;color:var(--ink2);font-size:14px}
+.kpi b{display:block;font-size:clamp(22px,2.3vw,28px);font-weight:600;letter-spacing:-.02em;line-height:1.2;margin-top:2px}
+.kpi small{display:block;color:var(--ink2);font-size:13px;line-height:1.35}
+.kpi svg{display:block;width:100%;height:24px;margin-top:4px;color:var(--ink2)}
+.filtros{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;margin-top:22px}
+.filtros>span,.grupo>span{font-size:14px;color:var(--ink2)}
+.grupo{display:flex;align-items:center;gap:10px;flex-wrap:nowrap}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{position:relative;display:inline-flex;align-items:center;gap:7px;height:32px;padding:0 12px 0 10px;border:0;border-radius:999px;background:var(--card);color:var(--ink);font:inherit;font-size:14px;cursor:pointer;box-shadow:var(--sh);transition-property:background-color,color,opacity,scale;transition-duration:150ms;transition-timing-function:var(--ease)}
+.chip::after{content:"";position:absolute;inset:-4px 0}
+.chip i{width:10px;height:10px;border-radius:3px;background:var(--c)}
+.chip[aria-pressed=false]{background:transparent;color:var(--ink2);box-shadow:inset 0 0 0 1px var(--line)}
+.chip[aria-pressed=false] i{background:transparent;box-shadow:inset 0 0 0 1.5px var(--c)}
+.chip:hover{background:var(--hover)}
+.seg{display:inline-flex;padding:3px;border-radius:10px;background:var(--card);box-shadow:var(--sh)}
+.seg button{position:relative;height:28px;padding:0 11px;border:0;border-radius:7px;background:transparent;color:var(--ink2);font:inherit;font-size:14px;cursor:pointer;transition-property:background-color,color,scale;transition-duration:150ms}
+.seg button::after{content:"";position:absolute;inset:-6px 0}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.lnk{border:0;background:none;color:var(--ink2);font:inherit;font-size:14px;text-decoration:underline;text-underline-offset:3px;cursor:pointer;padding:8px 2px}
+button:active{scale:.96}
+button:focus-visible,input:focus-visible,select:focus-visible,rect:focus-visible{outline:2px solid var(--s1);outline-offset:2px}
+@media(max-width:860px){.head{grid-template-columns:minmax(0,1fr)}h1{max-width:22ch}}
+@media(max-width:600px){.top{padding-top:20px}.chips{flex-wrap:nowrap;overflow-x:auto;width:100%;padding:4px 2px;scrollbar-width:none}.chip{flex:none}.kpi b{font-size:21px}.kpi svg{height:18px}.filtros{margin-top:16px;gap:8px 14px}}
+</style>
+<header class="top">
+  <div class="wrap head">
+    <div class="rise">
+      <h1 id="titulo">Carregando pedidos</h1>
+      <p class="sub" id="sub"></p>
+      <p class="amostra" id="amostra" hidden>Dados fictícios do modo demonstração. Nenhum pedido ou cliente real.</p>
+    </div>
+    <div class="kpis rise" id="kpis" style="animation-delay:.1s" aria-live="polite"></div>
+  </div>
+  <div class="wrap filtros rise" style="animation-delay:.2s">
+    <span id="rotCanais">Canais</span>
+    <div class="chips" id="chips" role="group" aria-labelledby="rotCanais"></div>
+    <div class="grupo"><span id="rotCanc">Cancelados</span>
+    <div class="seg" role="group" aria-labelledby="rotCanc">
+      <button id="cancFora" type="button" aria-pressed="true">Fora do faturamento</button>
+      <button id="cancDentro" type="button" aria-pressed="false">Incluídos</button>
+    </div></div>
+    <button class="lnk" id="limpar" type="button" hidden>Limpar filtros</button>
+  </div>
+</header>
+
+<style>
+main{padding-block:22px 48px;display:grid;gap:18px}
+.card{background:var(--card);border-radius:16px;padding:clamp(16px,2vw,24px);box-shadow:var(--sh)}
+.card h2{font-size:20px;line-height:1.2;font-weight:600}
+.card .apoio{margin:4px 0 0;color:var(--ink2);font-size:14px}
+.g2{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:18px}
+.fig{position:relative;height:clamp(240px,27vw,330px);margin-top:12px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+svg text{font:13px "Hanken Grotesk",system-ui,sans-serif;fill:var(--ink2);paint-order:stroke;stroke:var(--card);stroke-width:4px}
+svg .forte{fill:var(--ink);font-weight:600}
+.tip{position:absolute;z-index:2;pointer-events:none;min-width:210px;padding:10px 12px;border-radius:10px;background:var(--card);box-shadow:var(--sh),0 8px 24px -8px oklch(0 0 0/.25);font-size:14px}
+.tip strong{display:block;margin-bottom:4px}
+.tip div{display:flex;align-items:center;gap:8px;justify-content:space-between}
+.tip div span{display:inline-flex;align-items:center;gap:6px}
+.tip i,.cr i,.sw{width:10px;height:10px;border-radius:3px;background:var(--c);flex:none;display:inline-block}
+.tip .tot{border-top:1px solid var(--line);margin-top:6px;padding-top:6px;font-weight:600}
+.cr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:11px 0;border-bottom:1px solid var(--line)}
+.cr:last-child{border-bottom:0}
+.cr .nm{display:flex;align-items:center;gap:8px;font-weight:500}
+.cr .bar{grid-column:1/-1;height:8px;border-radius:0 4px 4px 0;background:var(--c);transition-property:width;transition-duration:200ms;transition-timing-function:var(--ease)}
+.cr small{grid-column:1/-1;color:var(--ink2);font-size:13px}
+.vazio{color:var(--ink2);padding:24px 0;margin:0}
+@media(max-width:900px){.g2{grid-template-columns:minmax(0,1fr)}}
+</style>
+<main class="wrap">
+  <section class="g2">
+    <div class="card rise" style="animation-delay:.3s">
+      <h2 id="hDia">Faturamento bruto por dia</h2>
+      <p class="apoio" id="aDia">Cada cor é um canal, como nos filtros acima. Clique em uma barra para ver os pedidos do dia.</p>
+      <div class="fig" id="fig"><svg id="svgDia" role="img" aria-labelledby="hDia"></svg><div class="tip" id="tip" hidden></div></div>
+    </div>
+    <div class="card rise" style="animation-delay:.4s">
+      <h2>Faturamento por canal</h2>
+      <p class="apoio">Participação no faturamento bruto do período.</p>
+      <div id="canais"></div>
+    </div>
+  </section>
+
+<style>
+.notas{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,15em),1fr));gap:0;margin:0;padding:0;list-style:none;border-block:1px solid var(--line)}
+.notas li{padding:16px 18px 16px 0;margin-right:18px;border-right:1px solid var(--line)}
+.notas li:last-child{border-right:0;margin-right:0}
+.notas b{display:block;font-size:26px;font-weight:600;letter-spacing:-.02em;line-height:1.15}
+.notas p{margin:4px 0 0;font-size:15px;color:var(--ink2)}
+@media(max-width:700px){.notas li{border-right:0;margin-right:0;border-bottom:1px solid var(--line)}.notas li:last-child{border-bottom:0}}
+</style>
+  <ul class="notas rise" id="notas" style="animation-delay:.4s" aria-label="Destaques do período"></ul>
+
+<style>
+.leg{display:flex;flex-wrap:wrap;gap:6px 18px;margin:14px 0 6px;font-size:14px}
+.leg span{display:inline-flex;align-items:center;gap:6px}
+.leg .ic{color:var(--c)}
+.sr{display:grid;grid-template-columns:minmax(9em,13em) minmax(0,1fr) 3.5em;gap:12px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line);font-size:14px}
+.sr:last-child{border-bottom:0;font-weight:600}
+.sr .n{text-align:right;color:var(--ink2)}
+.st{display:flex;gap:2px;height:22px;border-radius:5px;overflow:hidden}
+.st span{display:flex;align-items:center;justify-content:center;background:var(--c);color:#141414;font-size:12px;font-weight:600;transition-property:flex-grow;transition-duration:200ms}
+@media(max-width:600px){.sr{grid-template-columns:minmax(0,1fr) 3em}.sr .st{grid-column:1/-1;grid-row:2}}
+</style>
+  <section class="card rise" style="animation-delay:.4s">
+    <h2 id="hSit">Situação dos pedidos</h2>
+    <p class="apoio">Quantidade de pedidos por situação. Situações personalizadas do Bling entram na categoria de origem.</p>
+    <div class="leg" id="legSit"></div>
+    <div id="sit"></div>
+  </section>
+
+<style>
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px;margin-top:12px}
+th,td{padding:9px 10px;text-align:left;border-bottom:1px solid var(--line)}
+th{font-weight:500;color:var(--ink2);white-space:nowrap}
+td.r,th.r{text-align:right}
+tbody tr{transition-property:background-color;transition-duration:120ms}
+tbody tr:hover{background:var(--hover)}
+tfoot td{font-weight:600;border-bottom:0}
+.cn{display:inline-flex;align-items:center;gap:8px}
+.cn i{width:10px;height:10px;border-radius:3px;background:var(--c);flex:none}
+</style>
+  <section class="card rise" style="animation-delay:.4s">
+    <h2 id="hTab">Desempenho por canal</h2>
+    <div class="scroll"><table id="tabCanal"></table></div>
+  </section>
+
+<style>
+.barra{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:14px}
+.busca{position:relative;flex:1 1 16em;max-width:22em}
+.busca .ic{position:absolute;left:11px;top:50%;translate:0 -50%;color:var(--ink2);pointer-events:none}
+input,select{height:40px;border:0;border-radius:10px;background:var(--bg);color:var(--ink);font:inherit;font-size:16px;box-shadow:inset 0 0 0 1px var(--line)}
+input{width:100%;padding:0 12px 0 36px}
+select{padding:0 10px}
+.btn{position:relative;display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 14px 0 12px;border:0;border-radius:10px;background:var(--ink);color:var(--bg);font:inherit;font-size:14px;font-weight:600;cursor:pointer;transition-property:opacity,scale;transition-duration:150ms}
+.btn:hover{opacity:.88}
+.btn .ic{stroke-width:2}
+.troca{position:relative;width:1.15em;height:1.15em}
+.troca svg{position:absolute;inset:0;transition-property:scale,opacity,filter;transition-duration:300ms;transition-timing-function:var(--ease)}
+.troca .b{scale:.25;opacity:0;filter:blur(4px)}
+.ok .troca .a{scale:.25;opacity:0;filter:blur(4px)}
+.ok .troca .b{scale:1;opacity:1;filter:blur(0)}
+.diachip{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 6px 0 12px;border-radius:999px;background:var(--hover);font-size:14px}
+.diachip button{position:relative;display:grid;place-items:center;width:24px;height:24px;border:0;border-radius:999px;background:transparent;color:var(--ink2);cursor:pointer}
+.diachip button::after{content:"";position:absolute;inset:-8px}
+.conta{color:var(--ink2);font-size:14px;margin-left:auto}
+th button{display:inline-flex;align-items:center;gap:4px;border:0;background:none;color:inherit;font:inherit;cursor:pointer;padding:6px 0}
+th button .ic{opacity:.45;width:14px;height:14px}
+th button[data-on] .ic{opacity:1;color:var(--ink)}
+.sitc{display:inline-flex;align-items:center;gap:6px}
+.sitc .ic{color:var(--c)}
+.pager{display:flex;align-items:center;justify-content:flex-end;gap:8px;margin-top:12px;font-size:14px;color:var(--ink2)}
+.pager button{position:relative;display:grid;place-items:center;width:36px;height:36px;border:0;border-radius:10px;background:var(--bg);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line);cursor:pointer}
+.pager button::after{content:"";position:absolute;inset:-4px}
+.pager button:disabled{opacity:.4;cursor:default}
+@media(max-width:600px){table{font-size:13px}th,td{padding:7px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0}.stack td::before{content:attr(data-l);color:var(--ink2)}.conta{margin-left:0;width:100%}}
+</style>
+  <section class="card rise" style="animation-delay:.4s">
+    <h2 id="hPed">Pedidos do período</h2>
+    <div class="barra">
+      <label class="busca"><span class="ic-slot" data-ic="search"></span><input id="busca" type="search" placeholder="Buscar nº do pedido ou da loja" aria-label="Buscar pedido" autocomplete="off"></label>
+      <select id="fCat" aria-label="Filtrar por situação"><option value="-1">Todas as situações</option></select>
+      <span id="diaSel"></span>
+      <button class="btn" id="copiar" type="button"><span class="troca"><span class="ic-slot a" data-ic="copy"></span><span class="ic-slot b" data-ic="check"></span></span><span id="copiarTxt">Copiar CSV</span></button>
+      <span class="conta num" id="conta"></span>
+    </div>
+    <div class="scroll"><table class="stack" id="tabPed"></table></div>
+    <div class="pager"><span id="pagTxt" class="num"></span><button id="ant" type="button" aria-label="Página anterior"><span class="ic-slot" data-ic="chevron-left"></span></button><button id="prox" type="button" aria-label="Próxima página"><span class="ic-slot" data-ic="chevron-right"></span></button></div>
+  </section>
+
+<style>
+.rodape{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:18px 40px;color:var(--ink2);font-size:14px;padding-top:8px}
+.rodape h2{font-size:16px;color:var(--ink);font-weight:600;margin-bottom:6px}
+.rodape ul{margin:0;padding-left:1.1em}
+.rodape li{margin:3px 0}
+details summary{cursor:pointer;color:var(--ink);font-weight:500;padding:6px 0}
+pre{overflow-x:auto;background:var(--band);color:var(--ink);padding:12px;border-radius:10px;font-size:13px}
+@media(max-width:800px){.rodape{grid-template-columns:minmax(0,1fr)}}
+</style>
+  <footer class="rodape">
+    <div>
+      <h2>Como os números são calculados</h2>
+      <ul>
+        <li>Faturamento bruto é a soma do valor total dos pedidos: produtos, frete e outras despesas, menos descontos. Taxas e comissões de marketplace não são descontadas.</li>
+        <li>Pedidos cancelados ficam fora do faturamento e do ticket médio, a não ser que você marque "Incluídos" no filtro.</li>
+        <li>Ticket médio é o faturamento dividido pelos pedidos que entram no faturamento.</li>
+        <li>O período usa a data do pedido. Pedidos sem canal vinculado aparecem como venda direta.</li>
+      </ul>
+    </div>
+    <div>
+      <h2>Origem dos dados</h2>
+      <p id="origem" style="margin:0"></p>
+      <details>
+        <summary>Gerar com os pedidos da sua conta</summary>
+        <p>Este arquivo é criado pelo projeto bling-relatorio-pedidos. Com o app autorizado no Bling, rode:</p>
+        <pre>python -m bling_report relatorio --ultima-semana --abrir</pre>
+        <p>O comando lê os pedidos pela API v3 (somente leitura) e grava a planilha e este painel em output/. O painel não guarda nome, CPF ou CNPJ de clientes.</p>
+      </details>
+    </div>
+  </footer>
+</main>
+
+<script id="dados" type="application/json">__DADOS_JSON__</script>
+<script>
+{
+const ICONES = {
+  "search": '<path d="m21 21l-4.34-4.34"/><circle cx="11" cy="11" r="8"/>',
+  "arrow-up-down": '<path d="m21 16l-4 4l-4-4m4 4V4M3 8l4-4l4 4M7 4v16"/>',
+  "x": '<path d="M18 6L6 18M6 6l12 12"/>',
+  "circle-check": '<circle cx="12" cy="12" r="10"/><path d="m16 9l-5.5 5.5L8 12"/>',
+  "clock": '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
+  "circle-x": '<circle cx="12" cy="12" r="10"/><path d="m15 9l-6 6m0-6l6 6"/>',
+  "ellipsis": '<circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/>',
+  "copy": '<rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
+  "check": '<path d="M20 6L9 17l-5-5"/>',
+  "chevron-left": '<path d="m15 18l-6-6l6-6"/>',
+  "chevron-right": '<path d="m9 18l6-6l-6-6"/>'
+};
+// Ícones Lucide (via Iconify / better-icons). Um SVG por ícone, cor por currentColor, traço 1,5 ao lado de texto regular.
+const icone = (n) => `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONES[n] || ""}</svg>`;
+for (const el of document.querySelectorAll(".ic-slot")) el.outerHTML = icone(el.dataset.ic).replace('class="ic"', `class="ic ${el.classList.contains("a") ? "a" : el.classList.contains("b") ? "b" : ""}"`);
+
+const D = JSON.parse(document.getElementById("dados").textContent);
+const CATS = ["Em aberto", "Atendido", "Cancelado", "Outras"];
+const CAT_ICONE = ["clock", "circle-check", "circle-x", "ellipsis"];
+const CAT_COR = ["var(--warn)", "var(--ok)", "var(--bad)", "var(--neu)"];
+const CORES = ["var(--s1)", "var(--s2)", "var(--s3)", "var(--s4)", "var(--s5)", "var(--s6)", "var(--s7)", "var(--s8)"];
+const esc = (v) => String(v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+const P = D.pedidos.map((r) => ({ num: r[0], loja: r[1], data: r[2], c: r[3], sit: r[4], cat: r[5], tot: r[6] }));
+const CAN = D.canais;
+const cor = (i) => CORES[i % CORES.length];
+
+const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+const R = (v) => brl.format(v);
+const N = (v) => v.toLocaleString("pt-BR");
+const pct = (v) => (v * 100).toLocaleString("pt-BR", { maximumFractionDigits: 1 }) + "%";
+const curto = (v) => v >= 1000 ? "R$ " + (v / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 1 }) + " mil" : "R$ " + Math.round(v);
+const SEM = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
+const SEM_LONGO = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
+const dt = (iso) => { const [y, m, d] = iso.split("-").map(Number); return new Date(y, m - 1, d); };
+const ddmm = (iso) => iso.slice(8, 10) + "/" + iso.slice(5, 7);
+const ddmmaaaa = (iso) => ddmm(iso) + "/" + iso.slice(0, 4);
+const isoLocal = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
+const DIAS = [];
+for (let d = dt(D.inicio); d <= dt(D.fim); d.setDate(d.getDate() + 1)) DIAS.push(isoLocal(d));
+const DIA_IDX = Object.fromEntries(DIAS.map((d, i) => [d, i]));
+
+const st = { ativos: new Set(CAN.map((_, i) => i)), canc: !!D.incluirCancelados, dia: null, busca: "", cat: -1, ord: { k: "data", d: 1 }, pag: 1, por: matchMedia("(max-width:600px)").matches ? 10 : 20 };
+const entra = (p) => st.canc || p.cat !== 2;
+
+function calcular() {
+  const base = P.filter((p) => st.ativos.has(p.c));
+  const porCanal = CAN.map(() => ({ n: 0, canc: 0, nf: 0, fat: 0, cats: [0, 0, 0, 0] }));
+  const porDia = DIAS.map(() => ({ fat: 0, n: 0, nf: 0, canc: 0, can: CAN.map(() => 0) }));
+  for (const p of base) {
+    const c = porCanal[p.c], d = porDia[DIA_IDX[p.data]];
+    c.n++; c.cats[p.cat]++; if (p.cat === 2) c.canc++;
+    if (d) { d.n++; if (p.cat === 2) d.canc++; }
+    if (entra(p)) { c.nf++; c.fat += p.tot; if (d) { d.nf++; d.fat += p.tot; d.can[p.c] += p.tot; } }
+  }
+  const t = porCanal.reduce((a, c) => ({ n: a.n + c.n, canc: a.canc + c.canc, nf: a.nf + c.nf, fat: a.fat + c.fat }), { n: 0, canc: 0, nf: 0, fat: 0 });
+  const ordem = [...st.ativos].sort((a, b) => porCanal[b].fat - porCanal[a].fat);
+  return { base, porCanal, porDia, t, ordem };
+}
+
+function spark(vals) {
+  const max = Math.max(...vals), min = Math.min(...vals), n = vals.length;
+  if (n < 2 || max === min) return `<svg viewBox="0 0 120 30" preserveAspectRatio="none" aria-hidden="true"><line x1="0" y1="15" x2="120" y2="15" stroke="currentColor" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg>`;
+  const pts = vals.map((v, i) => `${(i / (n - 1)) * 120},${27 - ((v - min) / (max - min)) * 24}`).join(" ");
+  return `<svg viewBox="0 0 120 30" preserveAspectRatio="none" aria-hidden="true"><polyline points="${pts}" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>`;
+}
+
+function cabecalho(k) {
+  const { t, porCanal, ordem } = k;
+  const periodo = DIAS.length === 7 ? "da semana" : "do período";
+  let h1;
+  if (!t.n) h1 = "Nenhum pedido nos canais selecionados";
+  else if (ordem.length === 1) h1 = `${CAN[ordem[0]]}: ${R(t.fat)} em ${N(t.n)} pedidos`;
+  else h1 = `${CAN[ordem[0]]} lidera o faturamento ${periodo} com ${pct(t.fat ? porCanal[ordem[0]].fat / t.fat : 0)}`;
+  document.getElementById("titulo").textContent = h1;
+  document.getElementById("sub").textContent = `Pedidos de ${ddmm(D.inicio)} a ${ddmmaaaa(D.fim)} em ${ordem.length} ${ordem.length === 1 ? "canal" : "canais"} de venda, lidos pela API v3 do Bling.`;
+  document.getElementById("amostra").hidden = !D.demo;
+  document.getElementById("origem").textContent = `API v3 do Bling, ${N(P.length)} pedidos lidos. Painel gerado em ${D.gerado}.`;
+  document.title = `Pedidos ${ddmm(D.inicio)} a ${ddmm(D.fim)}`;
+}
+
+function indicadores(k) {
+  const { t, porDia } = k;
+  const tkDia = porDia.map((d) => d.nf ? d.fat / d.nf : 0);
+  const tiles = [
+    ["Faturamento bruto", R(t.fat), spark(porDia.map((d) => d.fat)), `média de ${R(t.fat / DIAS.length)} por dia`],
+    ["Pedidos", N(t.n), spark(porDia.map((d) => d.n)), `${N(t.nf)} entram no faturamento`],
+    ["Ticket médio", R(t.nf ? t.fat / t.nf : 0), spark(tkDia), tkDia.some((v) => v) ? `de ${R(Math.min(...tkDia.filter((v) => v)))} a ${R(Math.max(...tkDia))} por dia` : "sem pedidos faturados"],
+    ["Cancelamento", pct(t.n ? t.canc / t.n : 0), spark(porDia.map((d) => d.n ? d.canc / d.n : 0)), `${N(t.canc)} ${t.canc === 1 ? "pedido cancelado" : "pedidos cancelados"}`],
+  ];
+  document.getElementById("kpis").innerHTML = tiles.map(([r, v, s, n]) => `<div class="kpi"><p>${r}</p><b class="num">${v}</b><small>${n}</small>${s}</div>`).join("");
+}
+
+function filtrosUI() {
+  document.getElementById("chips").innerHTML = CAN.map((nome, i) => `<button type="button" class="chip" data-i="${i}" aria-pressed="${st.ativos.has(i)}" style="--c:${cor(i)}"><i></i>${esc(nome)}</button>`).join("");
+  document.getElementById("cancFora").setAttribute("aria-pressed", String(!st.canc));
+  document.getElementById("cancDentro").setAttribute("aria-pressed", String(st.canc));
+  document.getElementById("limpar").hidden = st.ativos.size === CAN.length && st.canc === !!D.incluirCancelados && st.dia === null && !st.busca && st.cat === -1;
+}
+
+function passo(max) {
+  if (max <= 0) return 1;
+  const bruto = max / 4, pot = 10 ** Math.floor(Math.log10(bruto));
+  for (const f of [1, 2, 2.5, 5, 10]) if (bruto <= f * pot) return f * pot;
+  return 10 * pot;
+}
+
+let ultimo = null;
+function graficoDia() {
+  const k = ultimo, s = document.getElementById("svgDia");
+  const W = s.clientWidth, H = s.clientHeight;
+  if (!W || !H) return;
+  const estreito = W < 520;
+  const m = { l: estreito ? 46 : 58, r: 8, t: 26, b: 30 };
+  const iw = W - m.l - m.r, ih = H - m.t - m.b;
+  const max = Math.max(0, ...k.porDia.map((d) => d.fat));
+  const step = passo(max), topo = Math.max(step, Math.ceil(max / step) * step);
+  const y = (v) => m.t + ih - (v / topo) * ih;
+  const banda = iw / DIAS.length, bw = Math.min(64, banda * 0.64);
+  const pico = k.porDia.reduce((a, d, i) => (d.fat > k.porDia[a].fat ? i : a), 0);
+  const pulo = banda < (estreito ? 38 : 52) ? Math.ceil((estreito ? 38 : 52) / banda) : 1;
+  let g = "";
+  for (let v = 0; v <= topo + 1e-6; v += step) {
+    g += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)" stroke-width="1"/>`;
+    g += `<text x="${m.l - 8}" y="${y(v) + 4}" text-anchor="end">${v ? curto(v) : "0"}</text>`;
+  }
+  const ord = [...k.ordem];
+  DIAS.forEach((dia, i) => {
+    const d = k.porDia[i], x = m.l + banda * i + (banda - bw) / 2;
+    const apagado = st.dia !== null && st.dia !== dia ? ' opacity="0.3"' : "";
+    let acc = 0, segs = "";
+    const visiveis = ord.filter((c) => d.can[c] > 0);
+    visiveis.forEach((c, j) => {
+      const h = (d.can[c] / topo) * ih, y0 = m.t + ih - acc - h;
+      const hh = Math.max(acc > 0 ? h - 2 : h, 0.5);
+      if (j === visiveis.length - 1) {
+        const r = Math.min(4, hh / 2, bw / 2);
+        segs += `<path d="M${x},${y0 + hh}V${y0 + r}Q${x},${y0} ${x + r},${y0}H${x + bw - r}Q${x + bw},${y0} ${x + bw},${y0 + r}V${y0 + hh}Z" fill="${cor(c)}"/>`;
+      } else segs += `<rect x="${x}" y="${y0}" width="${bw}" height="${hh}" fill="${cor(c)}"/>`;
+      acc += h;
+    });
+    g += `<g${apagado}>${segs}</g>`;
+    if (i % pulo === 0) {
+      const w = dt(dia).getDay();
+      g += `<text x="${x + bw / 2}" y="${H - 8}" text-anchor="middle">${estreito ? ddmm(dia) : SEM[w] + " " + ddmm(dia)}</text>`;
+    }
+    if (i === pico && d.fat > 0) g += `<text class="forte" x="${x + bw / 2}" y="${y(d.fat) - 8}" text-anchor="middle">${curto(d.fat)}</text>`;
+    g += `<rect class="alvo" data-i="${i}" x="${m.l + banda * i}" y="${m.t}" width="${banda}" height="${ih}" fill="transparent" tabindex="0" role="button" aria-label="${esc(ddmmaaaa(dia))}: ${esc(R(d.fat))}, ${d.n} pedidos" style="cursor:pointer"/>`;
+  });
+  s.innerHTML = g;
+  const pd = k.porDia[pico];
+  const outros = k.porDia.filter((_, i) => i !== pico);
+  const mediaOutros = outros.length ? outros.reduce((a, d) => a + d.fat, 0) / outros.length : 0;
+  document.getElementById("hDia").textContent = pd.fat > 0 && DIAS.length > 1
+    ? `Pico de ${R(pd.fat)} em ${SEM_LONGO[dt(DIAS[pico]).getDay()]}, ${ddmm(DIAS[pico])}`
+    : "Faturamento bruto por dia";
+  document.getElementById("aDia").textContent = mediaOutros > 0 && DIAS.length > 1
+    ? `Média dos outros dias: ${R(mediaOutros)}. Cada cor é um canal, como nos filtros acima; clique em uma barra para ver os pedidos do dia.`
+    : "Cada cor é um canal, como nos filtros acima. Clique em uma barra para ver os pedidos do dia.";
+}
+
+function dica(i, ev) {
+  const tip = document.getElementById("tip"), fig = document.getElementById("fig"), d = ultimo.porDia[i];
+  const linhas = ultimo.ordem.filter((c) => d.can[c] > 0).map((c) => `<div><span><i style="--c:${cor(c)}"></i>${esc(CAN[c])}</span><span class="num">${R(d.can[c])}</span></div>`).join("");
+  tip.innerHTML = `<strong>${SEM_LONGO[dt(DIAS[i]).getDay()]}, ${ddmmaaaa(DIAS[i])}</strong>${linhas || "<div>Sem faturamento</div>"}<div class="tot"><span>${N(d.n)} pedidos</span><span class="num">${R(d.fat)}</span></div>`;
+  tip.hidden = false;
+  const r = fig.getBoundingClientRect(), tw = tip.offsetWidth, th = tip.offsetHeight;
+  const px = ev && ev.clientX ? ev.clientX - r.left : (i + 0.5) * (r.width / DIAS.length);
+  const py = ev && ev.clientY ? ev.clientY - r.top : 40;
+  tip.style.left = Math.max(0, Math.min(r.width - tw, px + 14 + tw > r.width ? px - tw - 14 : px + 14)) + "px";
+  tip.style.top = Math.max(0, Math.min(r.height - th, py - th / 2)) + "px";
+}
+
+function canais(k) {
+  const el = document.getElementById("canais");
+  if (!k.t.n) { el.innerHTML = '<p class="vazio">Selecione ao menos um canal.</p>'; return; }
+  const max = Math.max(...k.ordem.map((c) => k.porCanal[c].fat), 1);
+  el.innerHTML = k.ordem.map((c) => {
+    const x = k.porCanal[c];
+    return `<div class="cr" style="--c:${cor(c)}"><span class="nm"><i></i>${esc(CAN[c])}</span><span class="num">${R(x.fat)}</span><span class="bar" style="width:${Math.max(1, (x.fat / max) * 100)}%"></span><small><span class="num">${pct(k.t.fat ? x.fat / k.t.fat : 0)}</span> do total, ${N(x.nf)} pedidos, ticket <span class="num">${R(x.nf ? x.fat / x.nf : 0)}</span></small></div>`;
+  }).join("");
+}
+
+function notas(k) {
+  const { t, porCanal, ordem, base } = k, itens = [];
+  if (ordem.length >= 2 && t.fat) {
+    const a = ordem[0], b = ordem[1], soma = (porCanal[a].fat + porCanal[b].fat) / t.fat;
+    const resto = ordem.length - 2;
+    itens.push([pct(soma), `do faturamento veio de ${CAN[a]} e ${CAN[b]}.` + (resto ? ` ${resto === 1 ? "O outro canal ficou" : `Os outros ${resto} canais ficaram`} com o restante.` : "")]);
+  }
+  if (ordem.length >= 2 && t.fat && t.n) {
+    const gap = ordem.map((c) => [c, porCanal[c].n / t.n - porCanal[c].fat / t.fat]).sort((x, y) => y[1] - x[1])[0];
+    if (gap[1] > 0.03) {
+      const c = gap[0];
+      itens.push([pct(porCanal[c].n / t.n), `dos pedidos vieram de ${CAN[c]}, que trouxe ${pct(porCanal[c].fat / t.fat)} do faturamento. Cada pedido ali vale menos e ocupa a mesma separação e expedição.`]);
+    }
+  }
+  const cand = ordem.filter((c) => porCanal[c].n >= 10).sort((a, b) => porCanal[b].canc / porCanal[b].n - porCanal[a].canc / porCanal[a].n);
+  if (cand.length >= 2 && t.canc) {
+    const c = cand[0], x = porCanal[c];
+    itens.push([pct(x.canc / x.n), `é a taxa de cancelamento de ${CAN[c]} (${N(x.canc)} de ${N(x.n)} pedidos), a maior entre os canais. A média geral ficou em ${pct(t.canc / t.n)}.`]);
+  }
+  const pend = base.filter((p) => p.cat === 0 || p.cat === 3);
+  if (pend.length) itens.push([N(pend.length), `pedidos ainda não foram atendidos nem cancelados. Somam ${R(pend.reduce((s, p) => s + p.tot, 0))}.`]);
+  document.getElementById("notas").innerHTML = itens.map(([b, p]) => `<li><b class="num">${esc(b)}</b><p>${esc(p)}</p></li>`).join("");
+  document.getElementById("notas").hidden = !itens.length;
+}
+
+function situacao(k) {
+  const { porCanal, ordem, t } = k;
+  const tot = [0, 0, 0, 0];
+  ordem.forEach((c) => porCanal[c].cats.forEach((v, j) => (tot[j] += v)));
+  document.getElementById("legSit").innerHTML = CATS.map((n, j) => `<span style="--c:${CAT_COR[j]}">${icone(CAT_ICONE[j])}${n} <span class="num">${N(tot[j])}</span></span>`).join("");
+  document.getElementById("hSit").textContent = t.n ? `${pct(tot[1] / t.n)} dos pedidos já foram atendidos` : "Situação dos pedidos";
+  const linha = (nome, cats, n, cl) => `<div class="sr"><span${cl ? "" : ' class="cn"'}>${cl ? "Total" : `<i style="--c:${cor(nome)}"></i>${esc(CAN[nome])}`}</span><div class="st" role="img" aria-label="${cats.map((v, j) => `${CATS[j]}: ${v}`).join(", ")}">${cats.map((v, j) => v ? `<span style="--c:${CAT_COR[j]};flex-grow:${v}" title="${CATS[j]}: ${v}">${v / n >= 0.07 ? v : ""}</span>` : "").join("")}</div><span class="n num">${N(n)}</span></div>`;
+  document.getElementById("sit").innerHTML = t.n ? ordem.map((c) => linha(c, porCanal[c].cats, porCanal[c].n, false)).join("") + linha(null, tot, t.n, true) : '<p class="vazio">Sem pedidos para mostrar.</p>';
+}
+
+function tabelaCanal(k) {
+  const { porCanal, ordem, t } = k;
+  const tk = ordem.filter((c) => porCanal[c].nf).map((c) => [c, porCanal[c].fat / porCanal[c].nf]).sort((a, b) => a[1] - b[1]);
+  document.getElementById("hTab").textContent = tk.length >= 2 ? `${CAN[tk[tk.length - 1][0]]} tem o maior ticket médio, ${R(tk[tk.length - 1][1])}; ${CAN[tk[0][0]]}, o menor, ${R(tk[0][1])}` : "Desempenho por canal";
+  const linhas = ordem.map((c) => { const x = porCanal[c]; return `<tr><td><span class="cn"><i style="--c:${cor(c)}"></i>${esc(CAN[c])}</span></td><td class="r num">${N(x.n)}</td><td class="r num">${N(x.canc)}</td><td class="r num">${R(x.fat)}</td><td class="r num">${R(x.nf ? x.fat / x.nf : 0)}</td><td class="r num">${pct(t.fat ? x.fat / t.fat : 0)}</td></tr>`; }).join("");
+  document.getElementById("tabCanal").innerHTML = `<thead><tr><th>Canal</th><th class="r">Pedidos</th><th class="r">Cancelados</th><th class="r">Faturamento bruto</th><th class="r">Ticket médio</th><th class="r">% do faturamento</th></tr></thead><tbody>${linhas}</tbody><tfoot><tr><td>Total</td><td class="r num">${N(t.n)}</td><td class="r num">${N(t.canc)}</td><td class="r num">${R(t.fat)}</td><td class="r num">${R(t.nf ? t.fat / t.nf : 0)}</td><td class="r num">${t.fat ? "100%" : "0%"}</td></tr></tfoot>`;
+}
+
+function pedidosFiltrados(k) {
+  const b = st.busca.trim().toLowerCase();
+  const lista = k.base.filter((p) => (st.dia === null || p.data === st.dia) && (st.cat < 0 || p.cat === st.cat) && (!b || String(p.num).includes(b) || p.loja.toLowerCase().includes(b)));
+  const { k: chave, d } = st.ord;
+  const val = { data: (p) => p.data + String(p.num).padStart(10, "0"), num: (p) => p.num, canal: (p) => CAN[p.c], sit: (p) => p.sit, tot: (p) => p.tot }[chave];
+  return lista.sort((a, z) => { const A = val(a), Z = val(z); return (A < Z ? -1 : A > Z ? 1 : 0) * d; });
+}
+
+function tabelaPedidos(k) {
+  const lista = pedidosFiltrados(k), paginas = Math.max(1, Math.ceil(lista.length / st.por));
+  st.pag = Math.min(st.pag, paginas);
+  const ini = (st.pag - 1) * st.por, pagina = lista.slice(ini, ini + st.por);
+  const th = (key, rot, r) => `<th${r ? ' class="r"' : ""}><button type="button" data-ord="${key}"${st.ord.k === key ? " data-on" : ""} aria-label="Ordenar por ${rot}">${rot}${icone("arrow-up-down")}</button></th>`;
+  const corpo = pagina.map((p) => `<tr><td data-l="Data" class="num">${ddmmaaaa(p.data)}</td><td data-l="Nº" class="num">${p.num}</td><td data-l="Nº na loja">${esc(p.loja || "Sem número")}</td><td data-l="Canal"><span class="cn"><i style="--c:${cor(p.c)}"></i>${esc(CAN[p.c])}</span></td><td data-l="Situação"><span class="sitc" style="--c:${CAT_COR[p.cat]}">${icone(CAT_ICONE[p.cat])}${esc(p.sit)}</span></td><td data-l="Total" class="r num">${R(p.tot)}</td></tr>`).join("");
+  document.getElementById("tabPed").innerHTML = `<thead><tr>${th("data", "Data")}${th("num", "Nº")}<th>Nº na loja</th>${th("canal", "Canal")}${th("sit", "Situação")}${th("tot", "Total", true)}</tr></thead><tbody>${corpo || '<tr><td colspan="6" class="vazio">Nenhum pedido com esses filtros.</td></tr>'}</tbody>`;
+  document.getElementById("conta").textContent = `${N(lista.length)} ${lista.length === 1 ? "pedido" : "pedidos"}`;
+  document.getElementById("pagTxt").textContent = `Página ${st.pag} de ${paginas}`;
+  document.getElementById("ant").disabled = st.pag <= 1;
+  document.getElementById("prox").disabled = st.pag >= paginas;
+  document.getElementById("diaSel").innerHTML = st.dia ? `<span class="diachip">Dia ${ddmm(st.dia)}<button type="button" id="tiraDia" aria-label="Remover filtro de dia">${icone("x")}</button></span>` : "";
+  document.getElementById("hPed").textContent = st.dia ? `Pedidos de ${SEM_LONGO[dt(st.dia).getDay()]}, ${ddmmaaaa(st.dia)}` : "Pedidos do período";
+}
+
+function render() {
+  ultimo = calcular();
+  cabecalho(ultimo); indicadores(ultimo); filtrosUI(); graficoDia(); canais(ultimo);
+  notas(ultimo); situacao(ultimo); tabelaCanal(ultimo); tabelaPedidos(ultimo);
+}
+
+document.getElementById("fCat").insertAdjacentHTML("beforeend", CATS.map((n, j) => `<option value="${j}">${n}</option>`).join(""));
+document.getElementById("chips").addEventListener("click", (e) => {
+  const b = e.target.closest(".chip"); if (!b) return;
+  const i = Number(b.dataset.i);
+  if (st.ativos.has(i) && st.ativos.size > 1) st.ativos.delete(i); else st.ativos.add(i);
+  st.pag = 1; render();
+});
+document.getElementById("cancFora").addEventListener("click", () => { st.canc = false; render(); });
+document.getElementById("cancDentro").addEventListener("click", () => { st.canc = true; render(); });
+document.getElementById("limpar").addEventListener("click", () => {
+  st.ativos = new Set(CAN.map((_, i) => i)); st.canc = !!D.incluirCancelados; st.dia = null; st.busca = ""; st.cat = -1; st.pag = 1;
+  document.getElementById("busca").value = ""; document.getElementById("fCat").value = "-1"; render();
+});
+const svg = document.getElementById("svgDia");
+const escolheDia = (i) => { st.dia = st.dia === DIAS[i] ? null : DIAS[i]; st.pag = 1; render(); };
+svg.addEventListener("mousemove", (e) => { const a = e.target.closest(".alvo"); if (a) dica(Number(a.dataset.i), e); else document.getElementById("tip").hidden = true; });
+svg.addEventListener("mouseleave", () => { document.getElementById("tip").hidden = true; });
+svg.addEventListener("click", (e) => { const a = e.target.closest(".alvo"); if (a) escolheDia(Number(a.dataset.i)); });
+svg.addEventListener("focusin", (e) => { const a = e.target.closest(".alvo"); if (a) dica(Number(a.dataset.i)); });
+svg.addEventListener("focusout", () => { document.getElementById("tip").hidden = true; });
+svg.addEventListener("keydown", (e) => { const a = e.target.closest(".alvo"); if (a && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); escolheDia(Number(a.dataset.i)); } });
+document.getElementById("busca").addEventListener("input", (e) => { st.busca = e.target.value; st.pag = 1; tabelaPedidos(ultimo); filtrosUI(); });
+document.getElementById("fCat").addEventListener("change", (e) => { st.cat = Number(e.target.value); st.pag = 1; tabelaPedidos(ultimo); filtrosUI(); });
+document.getElementById("tabPed").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-ord]"); if (!b) return;
+  const key = b.dataset.ord; st.ord = { k: key, d: st.ord.k === key ? -st.ord.d : key === "tot" ? -1 : 1 }; tabelaPedidos(ultimo);
+});
+document.getElementById("diaSel").addEventListener("click", (e) => { if (e.target.closest("#tiraDia")) { st.dia = null; render(); } });
+document.getElementById("ant").addEventListener("click", () => { st.pag--; tabelaPedidos(ultimo); });
+document.getElementById("prox").addEventListener("click", () => { st.pag++; tabelaPedidos(ultimo); });
+document.getElementById("copiar").addEventListener("click", async (e) => {
+  const btn = e.currentTarget, txt = document.getElementById("copiarTxt");
+  const q = (v) => `"${String(v).replace(/"/g, '""')}"`;
+  const csv = ["Data;Numero;Numero na loja;Canal;Situacao;Total"].concat(pedidosFiltrados(ultimo).map((p) => [ddmmaaaa(p.data), p.num, q(p.loja), q(CAN[p.c]), q(p.sit), p.tot.toFixed(2).replace(".", ",")].join(";"))).join("\n");
+  try { await navigator.clipboard.writeText(csv); btn.classList.add("ok"); txt.textContent = "Copiado"; }
+  catch { txt.textContent = "Não foi possível copiar"; }
+  setTimeout(() => { btn.classList.remove("ok"); txt.textContent = "Copiar CSV"; }, 1800);
+});
+const ro = new ResizeObserver(() => { if (ultimo) graficoDia(); });
+ro.observe(svg);
+render();
+}
+</script>
+</body>
+</html>
