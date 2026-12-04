@@ -1,0 +1,3 @@
+# Arquivos HTML de template e de exemplo não entram na contagem de linguagens do GitHub
+exemplos/** linguist-generated
+bling_report/templates/*.html linguist-vendored
