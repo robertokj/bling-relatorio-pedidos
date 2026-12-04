@@ -89,7 +89,7 @@ Cada execução também grava um `.html` autocontido: os pedidos vão embutidos 
 ### 3.2 Instalação
 
 ```bash
-git clone https://github.com/<seu-usuario>/bling-relatorio-pedidos.git
+git clone https://github.com/robertokj/bling-relatorio-pedidos.git
 cd bling-relatorio-pedidos
 python -m venv .venv
 source .venv/bin/activate          # Windows: .venv\Scripts\activate
