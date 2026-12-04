@@ -1,0 +1,22 @@
+# Credenciais e tokens: NUNCA versionar
+.env
+.env.*
+!.env.example
+
+# Saídas geradas em cada execução
+output/
+logs/
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+*.egg-info/
+
+# Editores e sistema
+.vscode/
+.idea/
+.DS_Store
+~$*.xlsx
