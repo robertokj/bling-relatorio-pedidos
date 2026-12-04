@@ -77,8 +77,6 @@ Cada execução também grava um `.html` autocontido: os pedidos vão embutidos 
 |---|---|
 | ![Dashboard no tema escuro](docs/print_dashboard_escuro.png) | ![Dashboard no celular](docs/print_dashboard_celular.png) |
 
-**Diretrizes de interface aplicadas:** [make-interfaces-feel-better](https://github.com/jakubkrehel/make-interfaces-feel-better) (números tabulares, raios concêntricos, sombras no lugar de bordas, área de clique mínima de 40 px, animação de entrada escalonada e troca de ícone com escala, opacidade e desfoque), [better-icons](https://github.com/better-auth/better-icons) (ícones Lucide do acervo Iconify), [superdesign](https://github.com/superdesigndev/superdesign-skill) (página desenhada direto em HTML, no caminho "design with your model") e, nos textos da tela, [anti-ai-slop-writing](https://github.com/jalaalrd/anti-ai-slop-writing), [no-ai-slop](https://github.com/petergyang/no-ai-slop) e [humanizer](https://github.com/blader/humanizer). As cores dos canais vêm de uma paleta testada para daltonismo nos dois temas.
-
 ---
 
 ## 3. Como rodar
